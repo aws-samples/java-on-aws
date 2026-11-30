@@ -21,6 +21,7 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [ -f "${SCRIPT_DIR}/../../lib/common.sh" ] && source "${SCRIPT_DIR}/../../lib/common.sh"
 [ -f /etc/profile.d/workshop.sh ] && source /etc/profile.d/workshop.sh
+source "${SCRIPT_DIR}/../../lib/retry.sh"
 command -v log_info >/dev/null 2>&1 || {
   log_info()    { echo "ℹ️  $*"; }
   log_success() { echo "✅ $*"; }
@@ -35,7 +36,7 @@ NS="kube-startup-cpu-boost-system"
 log_info "Installing Kube Startup CPU Boost ${BOOST_VERSION} (cluster-wide controller + webhook)..."
 # --server-side: the bundled CRD is large; client-side apply can exceed the
 # last-applied annotation size limit.
-if kubectl apply --server-side --force-conflicts -f "${MANIFEST}"; then
+if retry_command 5 5 LOG "Startup CPU Boost manifest" "kubectl apply --server-side --force-conflicts -f '${MANIFEST}'"; then
   kubectl -n "${NS}" rollout status deploy/kube-startup-cpu-boost-controller-manager --timeout=180s \
     && log_success "Kube Startup CPU Boost ${BOOST_VERSION} installed (controller Ready)" \
     || log_warning "Boost controller applied but not Ready yet (webhook may lag; the CR still admits later)"
