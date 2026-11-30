@@ -49,8 +49,8 @@ done
 
 # 4. Platform: profiler policy, boost controller, sensor.
 kubectl get mutatingpolicy inject-perf-profiler >/dev/null 2>&1 && log_success "Sidecar inject policy present" || fail "MutatingPolicy inject-perf-profiler missing"
-kubectl -n kube-startup-cpu-boost-system get deploy kube-startup-cpu-boost-controller-manager >/dev/null 2>&1 \
-  && log_success "Startup CPU Boost controller present" || log_warning "Startup CPU Boost controller missing (manual resize path still works)"
+kubectl -n kube-startup-cpu-boost-system rollout status deploy/kube-startup-cpu-boost-controller-manager --timeout=180s >/dev/null 2>&1 \
+  && log_success "Startup CPU Boost controller Ready" || fail "Startup CPU Boost controller not Ready"
 kubectl -n monitoring rollout status deploy/perf-sensor --timeout=60s >/dev/null 2>&1 && log_success "perf-sensor Ready" || fail "perf-sensor not Ready"
 
 # 5. Sensor answers with facts for the app, over the IDE's port-forward service (what
