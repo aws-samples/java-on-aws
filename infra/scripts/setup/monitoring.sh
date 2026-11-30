@@ -7,6 +7,7 @@
 # Source common utilities
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/common.sh"
+source "$SCRIPT_DIR/../lib/retry.sh"
 LOG="${WORKSHOP_LOG_DIR}/monitoring.log"
 
 log_info "Starting monitoring stack setup..."
@@ -38,6 +39,12 @@ DATASOURCE_FILE="grafana-datasource.yaml"
 GRAFANA_VALUES_FILE="grafana-values.yaml"
 
 WORK=""
+CHARTS=""
+
+# Chart versions, downloaded once with retries before any install
+PROMETHEUS_CHART_VERSION="31.0.0"
+PYROSCOPE_CHART_VERSION="2.4.4"
+GRAFANA_CHART_VERSION="14.7.0"
 
 # Optional NodePool for the stack: MONITORING_NODEPOOL, set by a workshop template that keeps
 # the platform off its app's node (java-performance). Applied at install, so the PVCs of
@@ -52,6 +59,7 @@ fi
 cleanup() {
   rm -f "$VALUES_FILE" "$DATASOURCE_FILE" "$GRAFANA_VALUES_FILE"
   [[ -n "$WORK" ]] && rm -rf "$WORK"
+  [[ -n "$CHARTS" ]] && rm -rf "$CHARTS"
 }
 trap cleanup EXIT
 
@@ -60,7 +68,18 @@ kubectl create namespace "$NAMESPACE" 2>/dev/null || true
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts || true
 helm repo add grafana-community https://grafana-community.github.io/helm-charts || true
 helm repo add grafana https://grafana.github.io/helm-charts || true   # pyroscope chart
-helm repo update >>"$LOG" 2>&1 || { log_error "helm repo update failed — see $LOG"; tail -n 40 "$LOG"; exit 1; }
+retry_command 5 10 LOG "helm repo update" 'helm repo update >>"$LOG" 2>&1' \
+  || { log_error "helm repo update failed — see $LOG"; tail -n 40 "$LOG"; exit 1; }
+
+# pull_chart <repo/chart> <version>: download the chart into $CHARTS, retried
+pull_chart() {
+  retry_command 5 10 LOG "chart $1 $2" "helm pull $1 --version $2 --destination '$CHARTS' >>'$LOG' 2>&1" \
+    || { log_error "Download of chart $1 $2 failed — last 40 lines of $LOG:"; tail -n 40 "$LOG"; exit 1; }
+}
+CHARTS=$(mktemp -d)
+pull_chart prometheus-community/prometheus "$PROMETHEUS_CHART_VERSION"
+pull_chart grafana/pyroscope "$PYROSCOPE_CHART_VERSION"
+pull_chart grafana-community/grafana "$GRAFANA_CHART_VERSION"
 
 # Grafana secret
 kubectl delete secret "$GRAFANA_SECRET_NAME" -n "$NAMESPACE" 2>/dev/null || true
@@ -89,7 +108,7 @@ server:
 EOF
 
 log_info "Deploying Prometheus..."
-helm upgrade --install prometheus prometheus-community/prometheus \
+helm upgrade --install prometheus "$CHARTS/prometheus-${PROMETHEUS_CHART_VERSION}.tgz" \
   --namespace "$NAMESPACE" ${PROM_POOL[@]+"${PROM_POOL[@]}"} \
   --values "$VALUES_FILE" >>"$LOG" 2>&1 \
   || { log_error "Prometheus helm install failed — last 40 lines of $LOG:"; tail -n 40 "$LOG"; exit 1; }
@@ -213,7 +232,7 @@ pyroscope:
       retention_period: 168h
 EOF
 
-helm upgrade --install pyroscope grafana/pyroscope \
+helm upgrade --install pyroscope "$CHARTS/pyroscope-${PYROSCOPE_CHART_VERSION}.tgz" \
     --namespace "${NAMESPACE}" ${PYRO_POOL[@]+"${PYRO_POOL[@]}"} \
     --values "${WORK}/pyroscope-values.yaml" >>"$LOG" 2>&1 \
     || { log_error "Pyroscope helm install failed — last 40 lines of $LOG:"; tail -n 40 "$LOG"; exit 1; }
@@ -303,7 +322,7 @@ grafana.ini:
 EOF
 
 log_info "Deploying Grafana..."
-helm upgrade --install grafana grafana-community/grafana \
+helm upgrade --install grafana "$CHARTS/grafana-${GRAFANA_CHART_VERSION}.tgz" \
   --namespace "$NAMESPACE" ${GRAFANA_POOL[@]+"${GRAFANA_POOL[@]}"} \
   --values "$GRAFANA_VALUES_FILE" >>"$LOG" 2>&1 \
   || { log_error "Grafana helm install failed — last 40 lines of $LOG:"; tail -n 40 "$LOG"; exit 1; }

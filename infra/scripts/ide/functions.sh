@@ -1,35 +1,7 @@
 #!/bin/bash
 # Shared helper functions for IDE bootstrap scripts
 
-retry_command() {
-    local max_attempts="$1"
-    local delay="$2"
-    local fail_mode="$3"
-    local tool_name="$4"
-    shift 4
-    local cmd="$*"
-
-    for attempt in $(seq 1 $max_attempts); do
-        if eval "$cmd"; then
-            echo "✅ Success: $tool_name"
-            return 0
-        fi
-        echo "❌ Failed attempt $attempt/$max_attempts: $tool_name"
-
-        if [ $attempt -lt $max_attempts ]; then
-            echo "Waiting ${delay}s before retry..."
-            sleep $delay
-        fi
-    done
-
-    if [ "$fail_mode" = "FAIL" ]; then
-        echo "💥 FATAL: $tool_name failed after $max_attempts attempts"
-        exit 1
-    else
-        echo "⚠️  WARNING: $tool_name failed after $max_attempts attempts (continuing)"
-        return 1
-    fi
-}
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/retry.sh"
 
 retry_critical() { retry_command 5 5 "FAIL" "$@"; }
 retry_optional() { retry_command 5 5 "LOG" "$@"; }
