@@ -78,6 +78,14 @@ for s in java-on-eks-checklist java-on-eks-optimization; do
   [ -f "${ENV_DIR}/.claude/skills/${s}/SKILL.md" ] || fail "skill link ${ENV_DIR}/.claude/skills/${s} missing or broken"
 done
 command -v claude >/dev/null 2>&1 || [ -x "${HOME}/.local/bin/claude" ] || fail "claude CLI not installed"
+# eks-mcp runs through uvx (ide/tools.sh installs uv): the package named in .mcp.json must start.
+UVX_BIN="$(command -v uvx || echo "${HOME}/.local/bin/uvx")"
+EKS_MCP_PKG="$(jq -r '.mcpServers["eks-mcp"].args[0] // empty' "${ENV_DIR}/.mcp.json" 2>/dev/null)"
+if [ -x "${UVX_BIN}" ] && [ -n "${EKS_MCP_PKG}" ] && timeout 120 "${UVX_BIN}" "${EKS_MCP_PKG}" --help >/dev/null 2>&1; then
+  log_success "eks-mcp starts through uvx (${EKS_MCP_PKG})"
+else
+  fail "eks-mcp does not start: uvx missing at ${UVX_BIN} or ${EKS_MCP_PKG:-the eks-mcp package} not runnable"
+fi
 
 # 8. Claude Code answers through Amazon Bedrock. Runs in an empty directory, so no MCP
 #    servers start and `claude -c` in ~/environment does not resume this session.
