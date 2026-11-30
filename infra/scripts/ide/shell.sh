@@ -9,6 +9,13 @@ log_info() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') - $1"
 }
 
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/retry.sh"
+
+# clone <url> <dir>: shallow clone from GitHub, retried; each attempt starts from an empty dir
+clone() {
+    retry_command 5 5 FAIL "git clone $1" "rm -rf '$2' && git clone --depth=1 -q '$1' '$2'"
+}
+
 log_info "Installing zsh and dependencies..."
 sudo dnf install -y -q zsh util-linux-user >/dev/null
 
@@ -16,19 +23,18 @@ log_info "Setting zsh as default shell..."
 sudo chsh -s /bin/zsh ec2-user
 
 log_info "Installing oh-my-zsh..."
-rm -rf ~/.oh-my-zsh
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
+retry_command 5 5 FAIL "oh-my-zsh" \
+    "rm -rf ~/.oh-my-zsh && curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh -o /tmp/ohmyzsh-install.sh && sh /tmp/ohmyzsh-install.sh --unattended"
 
 log_info "Installing Powerlevel10k theme..."
-git clone --depth=1 -q https://github.com/romkatv/powerlevel10k.git ~/.oh-my-zsh/custom/themes/powerlevel10k
+clone https://github.com/romkatv/powerlevel10k.git ~/.oh-my-zsh/custom/themes/powerlevel10k
 
 log_info "Installing zsh plugins..."
-git clone --depth=1 -q https://github.com/zsh-users/zsh-autosuggestions ~/.oh-my-zsh/custom/plugins/zsh-autosuggestions
-git clone --depth=1 -q https://github.com/zsh-users/zsh-syntax-highlighting ~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting
+clone https://github.com/zsh-users/zsh-autosuggestions ~/.oh-my-zsh/custom/plugins/zsh-autosuggestions
+clone https://github.com/zsh-users/zsh-syntax-highlighting ~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting
 
 log_info "Installing fzf..."
-rm -rf ~/.fzf
-git clone --depth=1 -q https://github.com/junegunn/fzf.git ~/.fzf
+clone https://github.com/junegunn/fzf.git ~/.fzf
 ~/.fzf/install --all --no-bash --no-fish >/dev/null
 
 log_info "Creating .zshrc..."

@@ -12,6 +12,7 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../../lib/common.sh"
+source "${SCRIPT_DIR}/../../lib/retry.sh"
 [ -f /etc/profile.d/workshop.sh ] && source /etc/profile.d/workshop.sh
 
 APP_NS="unicorn-store-spring"
@@ -49,8 +50,8 @@ done
 
 # 4. Platform: profiler policy, boost controller, sensor.
 kubectl get mutatingpolicy inject-perf-profiler >/dev/null 2>&1 && log_success "Sidecar inject policy present" || fail "MutatingPolicy inject-perf-profiler missing"
-kubectl -n kube-startup-cpu-boost-system get deploy kube-startup-cpu-boost-controller-manager >/dev/null 2>&1 \
-  && log_success "Startup CPU Boost controller present" || log_warning "Startup CPU Boost controller missing (manual resize path still works)"
+kubectl -n kube-startup-cpu-boost-system rollout status deploy/kube-startup-cpu-boost-controller-manager --timeout=180s >/dev/null 2>&1 \
+  && log_success "Startup CPU Boost controller Ready" || fail "Startup CPU Boost controller not Ready"
 kubectl -n monitoring rollout status deploy/perf-sensor --timeout=60s >/dev/null 2>&1 && log_success "perf-sensor Ready" || fail "perf-sensor not Ready"
 
 # 5. Sensor answers with facts for the app, over the IDE's port-forward service (what
@@ -77,6 +78,18 @@ for s in java-on-eks-checklist java-on-eks-optimization; do
   [ -f "${ENV_DIR}/.claude/skills/${s}/SKILL.md" ] || fail "skill link ${ENV_DIR}/.claude/skills/${s} missing or broken"
 done
 command -v claude >/dev/null 2>&1 || [ -x "${HOME}/.local/bin/claude" ] || fail "claude CLI not installed"
+
+# 8. Claude Code answers through Amazon Bedrock. Runs in an empty directory, so no MCP
+#    servers start and `claude -c` in ~/environment does not resume this session.
+CLAUDE_BIN="$(command -v claude || echo "${HOME}/.local/bin/claude")"
+CLAUDE_DIR="$(mktemp -d)"
+if retry_command 5 5 LOG "Claude Code on Bedrock" \
+    "(cd '${CLAUDE_DIR}' && timeout 120 '${CLAUDE_BIN}' -p 'Reply with the single word ok' | grep -qi ok)"; then
+  log_success "Claude Code answers through Bedrock"
+else
+  fail "Claude Code got no answer from Bedrock (model access, region or IAM)"
+fi
+rm -rf "${CLAUDE_DIR}"
 
 if [ "${FAIL}" -eq 0 ]; then
   echo "✅ Success: java-on-amazon-eks environment verified (app ${URL})"

@@ -88,7 +88,8 @@ install_maven() {
 
 install_aws_tools() {
     log_info "Installing AWS SAM CLI for ${ARCH_SAM}..."
-    curl -sS -L "https://github.com/aws/aws-sam-cli/releases/latest/download/aws-sam-cli-linux-${ARCH_SAM}.zip" -o "aws-sam-cli-linux-${ARCH_SAM}.zip"
+    retry_critical "AWS SAM CLI download" \
+        "curl -fsSL 'https://github.com/aws/aws-sam-cli/releases/latest/download/aws-sam-cli-linux-${ARCH_SAM}.zip' -o 'aws-sam-cli-linux-${ARCH_SAM}.zip'"
     unzip -q aws-sam-cli-linux-${ARCH_SAM}.zip -d sam-installation
     install_with_version "AWS SAM CLI" "sudo ./sam-installation/install --update" "/usr/local/bin/sam --version | awk '{print \$4}'"
     rm -rf ./sam-installation/ aws-sam-cli-linux-${ARCH_SAM}.zip
@@ -102,6 +103,13 @@ install_aws_tools() {
     curl -sS -L "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/${SSM_ARCH}/session-manager-plugin.rpm" -o "session-manager-plugin.rpm"
     install_with_version "Session Manager Plugin" "sudo dnf -q install -y session-manager-plugin.rpm" "session-manager-plugin --version 2>/dev/null | head -1"
     rm session-manager-plugin.rpm
+}
+
+# download_e1s: latest e1s release tarball to /tmp/e1s.tar.gz (GitHub API + release asset)
+download_e1s() {
+    local version
+    version=$(curl -fsS https://api.github.com/repos/keidarcy/e1s/releases/latest | jq -r '.tag_name') || return 1
+    curl -sSLf "https://github.com/keidarcy/e1s/releases/download/${version}/e1s_${version#v}_linux_${ARCH_K8S}.tar.gz" -o /tmp/e1s.tar.gz
 }
 
 install_kubernetes_tools() {
@@ -124,13 +132,13 @@ install_kubernetes_tools() {
 
     log_info "Installing k9s..."
     export PATH="$HOME/.local/bin:$PATH"
-    install_with_version "k9s" "curl -sS https://webinstall.dev/k9s | bash" "k9s version --short 2>/dev/null | grep Version | awk '{print \$2}'" "LOG" || true
+    retry_optional "k9s" "curl -fsS https://webinstall.dev/k9s -o /tmp/k9s-install.sh && bash /tmp/k9s-install.sh" || true
 
     log_info "Installing e1s..."
-    E1S_VERSION=$(curl -s https://api.github.com/repos/keidarcy/e1s/releases/latest | jq -r '.tag_name')
-    curl -sSLf "https://github.com/keidarcy/e1s/releases/download/${E1S_VERSION}/e1s_${E1S_VERSION#v}_linux_${ARCH_K8S}.tar.gz" -o /tmp/e1s.tar.gz
-    tar -xzf /tmp/e1s.tar.gz -C /tmp
-    install_with_version "e1s" "cp /tmp/e1s $HOME/.local/bin/ && rm -f /tmp/e1s.tar.gz /tmp/e1s" "e1s --version 2>/dev/null | grep 'Current:' | awk '{print \$2}'" "LOG" || true
+    if retry_optional "e1s download" download_e1s; then
+        tar -xzf /tmp/e1s.tar.gz -C /tmp
+        install_with_version "e1s" "cp /tmp/e1s $HOME/.local/bin/ && rm -f /tmp/e1s.tar.gz /tmp/e1s" "e1s --version 2>/dev/null | grep 'Current:' | awk '{print \$2}'" "LOG" || true
+    fi
 }
 
 install_container_tools() {
@@ -157,7 +165,7 @@ install_utilities() {
     rm yq_linux_${ARCH_YQ}.tar.gz
 
     log_info "Installing direnv..."
-    install_with_version "direnv" "curl -sfL https://direnv.net/install.sh | bash" "direnv version"
+    retry_critical "direnv" "curl -fsSL https://direnv.net/install.sh -o /tmp/direnv-install.sh && bash /tmp/direnv-install.sh"
     mkdir -p ~/.config/direnv
     echo -e '[whitelist]\nprefix = [ "/home/ec2-user/environment" ]' > ~/.config/direnv/direnv.toml
 }
