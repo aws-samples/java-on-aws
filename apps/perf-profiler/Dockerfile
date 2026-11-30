@@ -20,7 +20,7 @@ ARG ASYNC_PROFILER_SHA256=1233f26fc95753e75ce32733bbcaf8f0bedc2c098b0e798af87935
 RUN yum install -y tar gzip && yum clean all
 
 # Bake async-profiler into the image (no runtime GitHub fetch); verify the download.
-RUN curl -sSL -o /tmp/ap.tgz \
+RUN curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o /tmp/ap.tgz \
       "https://github.com/async-profiler/async-profiler/releases/download/v${ASYNC_PROFILER_VERSION}/async-profiler-${ASYNC_PROFILER_VERSION}-linux-${TARGETARCH}.tar.gz" \
   && echo "${ASYNC_PROFILER_SHA256}  /tmp/ap.tgz" | sha256sum -c - \
   && mkdir -p /opt/async-profiler \

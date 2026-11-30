@@ -65,11 +65,11 @@ trap cleanup EXIT
 
 # Setup
 kubectl create namespace "$NAMESPACE" 2>/dev/null || true
-helm repo add prometheus-community https://prometheus-community.github.io/helm-charts || true
-helm repo add grafana-community https://grafana-community.github.io/helm-charts || true
-helm repo add grafana https://grafana.github.io/helm-charts || true   # pyroscope chart
-retry_command 5 5 LOG "helm repo update" 'helm repo update >>"$LOG" 2>&1' \
-  || { log_error "helm repo update failed — see $LOG"; tail -n 40 "$LOG"; exit 1; }
+retry_command 5 5 LOG "helm repos" \
+  "helm repo add --force-update prometheus-community https://prometheus-community.github.io/helm-charts >>'$LOG' 2>&1 \
+   && helm repo add --force-update grafana-community https://grafana-community.github.io/helm-charts >>'$LOG' 2>&1 \
+   && helm repo add --force-update grafana https://grafana.github.io/helm-charts >>'$LOG' 2>&1" \
+  || { log_error "helm repo add failed — see $LOG"; tail -n 40 "$LOG"; exit 1; }
 
 # pull_chart <repo/chart> <version>: download the chart into $CHARTS, retried
 pull_chart() {
