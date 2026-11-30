@@ -176,7 +176,7 @@ install_uv() {
     # already on PATH and warmed before the first `claude` session, so eks-mcp connects
     # immediately instead of failing on a cold multi-package download.
     log_info "Installing uv (uvx) and prewarming eks-mcp-server..."
-    retry_optional "uv" "curl -LsSf https://astral.sh/uv/install.sh | sh"
+    retry_optional "uv" "curl -LsSf https://astral.sh/uv/install.sh -o /tmp/uv-install.sh && sh /tmp/uv-install.sh"
     export PATH="$HOME/.local/bin:$PATH"
     # Make ~/.local/bin persistent for login shells and zsh (.zshrc sources workshop.sh).
     grep -q '^export PATH=.*\.local/bin' /etc/profile.d/workshop.sh 2>/dev/null \
