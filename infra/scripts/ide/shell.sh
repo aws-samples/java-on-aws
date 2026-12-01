@@ -35,7 +35,8 @@ clone https://github.com/zsh-users/zsh-syntax-highlighting ~/.oh-my-zsh/custom/p
 
 log_info "Installing fzf..."
 clone https://github.com/junegunn/fzf.git ~/.fzf
-~/.fzf/install --all --no-bash --no-fish >/dev/null
+retry_command 5 5 LOG "fzf binary" "~/.fzf/install --all --no-bash --no-fish >/dev/null" \
+    || echo "⚠  fzf not installed (the terminal works without it)"
 
 log_info "Creating .zshrc..."
 cat > ~/.zshrc << 'EOF'

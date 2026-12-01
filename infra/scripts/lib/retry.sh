@@ -1,7 +1,8 @@
 #!/bin/bash
 # retry_command <attempts> <delay-seconds> <FAIL|LOG> <name> <cmd...>
-# Runs cmd (joined and eval'd, so it may hold redirections) until it succeeds, waiting
-# delay seconds between attempts. After the last failed attempt FAIL exits 1, LOG returns 1.
+# Runs cmd (joined and eval'd, so it may hold redirections) until it succeeds. The wait
+# starts at delay seconds and doubles after each failed attempt (5 s: 5, 10, 20, 40).
+# After the last failed attempt FAIL exits 1, LOG returns 1.
 # Sourcing this file only defines the function.
 
 retry_command() {
@@ -22,6 +23,7 @@ retry_command() {
         if [ $attempt -lt $max_attempts ]; then
             echo "Waiting ${delay}s before retry..."
             sleep $delay
+            delay=$((delay * 2))
         fi
     done
 
