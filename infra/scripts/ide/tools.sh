@@ -61,7 +61,7 @@ install_java() {
 install_nodejs() {
     log_info "Installing Node.js ${NODE_VERSION} and tools..."
     retry_critical "NVM ${NVM_VERSION}" \
-        "curl -sS -o- https://raw.githubusercontent.com/nvm-sh/nvm/v${NVM_VERSION}/install.sh | bash"
+        "rm -rf \"\$HOME/.nvm\" && curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v${NVM_VERSION}/install.sh -o /tmp/nvm-install.sh && bash /tmp/nvm-install.sh && [ -s \"\$HOME/.nvm/nvm.sh\" ]"
 
     export NVM_DIR="$HOME/.nvm"
     [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
