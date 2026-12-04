@@ -596,7 +596,8 @@ POLICY_RESPONSE=$(curl -s -X PUT -H "Content-Type: application/json" \
 if echo "${POLICY_RESPONSE}" | grep -q "policies updated"; then
     log_success "Notification policy route for ${CONTACT_POINT_NAME} upserted"
 else
-    log_warning "Notification policy update response: ${POLICY_RESPONSE}"
+    log_error "Notification policy update failed: ${POLICY_RESPONSE}"
+    exit 1
 fi
 
 # =============================================================================
