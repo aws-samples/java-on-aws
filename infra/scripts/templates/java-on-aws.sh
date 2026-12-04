@@ -68,6 +68,15 @@ else
     log_warning "p10k.zsh not found, skipping prompt customization"
 fi
 
+# Phase 7: Verify the environment the pages use
+log_info "Phase 7: Verifying the environment..."
+if bash "$SCRIPT_DIR/../deploy/java-on-aws/verify.sh"; then
+    log_success "Environment verified"
+else
+    log_error "Environment verification failed"
+    exit 1
+fi
+
 log_success "Java-on-AWS workshop post-deploy setup completed successfully!"
 
 # Emit for bootstrap summary
