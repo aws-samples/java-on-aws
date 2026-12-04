@@ -16,6 +16,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../../lib/common.sh"
+source "${SCRIPT_DIR}/../../lib/retry.sh"
 LOG="${WORKSHOP_LOG_DIR}/perf-profiler.log"
 [ -f /etc/profile.d/workshop.sh ] && source /etc/profile.d/workshop.sh
 
@@ -65,11 +66,15 @@ install() {
   case "${image_ref}" in *@sha256:*) ;; *) log_error "no perf-profiler image found — run '$0 build' first"; exit 1;; esac
 
   log_info "Installing Kyverno ${KYVERNO_CHART_VERSION}..."
-  helm repo add kyverno https://kyverno.github.io/kyverno/ >/dev/null 2>&1 || true
-  helm repo update >/dev/null
-  helm upgrade --install kyverno kyverno/kyverno \
-    --namespace kyverno --create-namespace --version "${KYVERNO_CHART_VERSION}" \
+  local charts
+  charts="$(mktemp -d)"
+  retry_command 5 5 LOG "Kyverno chart ${KYVERNO_CHART_VERSION}" \
+    "helm repo add --force-update kyverno https://kyverno.github.io/kyverno/ >>'$LOG' 2>&1 && helm pull kyverno/kyverno --version ${KYVERNO_CHART_VERSION} --destination '${charts}' >>'$LOG' 2>&1" \
+    || { log_error "Download of the Kyverno chart failed — last 40 lines of $LOG:"; tail -n 40 "$LOG"; exit 1; }
+  helm upgrade --install kyverno "${charts}/kyverno-${KYVERNO_CHART_VERSION}.tgz" \
+    --namespace kyverno --create-namespace \
     --wait --timeout 10m >>"$LOG" 2>&1 || { log_error "kyverno helm install failed — last 40 lines of $LOG:"; tail -n 40 "$LOG"; exit 1; }
+  rm -rf "${charts}"
   log_success "Kyverno installed"
 
   log_info "Applying inject-perf-profiler MutatingPolicy (image ${image_ref}, app UID ${APP_UID})..."
