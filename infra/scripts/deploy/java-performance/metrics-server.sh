@@ -12,6 +12,7 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [ -f "${SCRIPT_DIR}/../../lib/common.sh" ] && source "${SCRIPT_DIR}/../../lib/common.sh"
+source "${SCRIPT_DIR}/../../lib/retry.sh"
 command -v log_info >/dev/null 2>&1 || {
   log_info()    { echo "ℹ️  $*"; }
   log_success() { echo "✅ $*"; }
@@ -23,10 +24,13 @@ LOG="${WORKSHOP_LOG_DIR:-/tmp}/metrics-server.log"
 METRICS_SERVER_CHART_VERSION="${METRICS_SERVER_CHART_VERSION:-3.14.0}"   # metrics-server 0.9.0
 
 log_info "Installing metrics-server (chart ${METRICS_SERVER_CHART_VERSION})..."
-helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/ >/dev/null 2>&1 || true
-helm repo update >/dev/null 2>&1
-if helm upgrade --install metrics-server metrics-server/metrics-server \
-    --namespace kube-system --version "${METRICS_SERVER_CHART_VERSION}" \
+CHARTS="$(mktemp -d)"
+trap 'rm -rf "${CHARTS}"' EXIT
+retry_command 5 5 LOG "metrics-server chart ${METRICS_SERVER_CHART_VERSION}" \
+  "helm repo add --force-update metrics-server https://kubernetes-sigs.github.io/metrics-server/ >>'$LOG' 2>&1 && helm pull metrics-server/metrics-server --version ${METRICS_SERVER_CHART_VERSION} --destination '${CHARTS}' >>'$LOG' 2>&1" \
+  || { log_error "Download of the metrics-server chart failed — last 20 lines of $LOG:"; tail -n 20 "$LOG"; exit 1; }
+if helm upgrade --install metrics-server "${CHARTS}/metrics-server-${METRICS_SERVER_CHART_VERSION}.tgz" \
+    --namespace kube-system \
     --wait --timeout 5m >>"$LOG" 2>&1; then
   log_success "metrics-server installed (kubectl top / eks-node-viewer utilization available)"
 else
