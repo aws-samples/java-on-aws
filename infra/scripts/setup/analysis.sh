@@ -256,8 +256,12 @@ DASHBOARD_RESPONSE=$(curl -s -X POST -H "Content-Type: application/json" \
   -d "{\"dashboard\": $(cat /tmp/jvm-dashboard.json), \"overwrite\": true, \"folderId\": $FOLDER_ID}" \
   "$GRAFANA_URL/api/dashboards/db")
 
-JVM_DASHBOARD_UID=$(echo "$DASHBOARD_RESPONSE" | jq -r '.uid')
+JVM_DASHBOARD_UID=$(echo "$DASHBOARD_RESPONSE" | jq -r '.uid // empty' 2>/dev/null || true)
 rm /tmp/jvm-dashboard.json
+if [[ -z "$JVM_DASHBOARD_UID" ]]; then
+  log_error "JVM Metrics dashboard creation failed: $DASHBOARD_RESPONSE"
+  exit 1
+fi
 log_success "JVM Metrics dashboard created: $JVM_DASHBOARD_UID"
 
 # Create thread analysis contact point
@@ -301,8 +305,8 @@ CONTACT_RESPONSE=$(curl -s -X "$CONTACT_METHOD" -H "Content-Type: application/js
 if echo "$CONTACT_RESPONSE" | jq -e '.name' > /dev/null 2>&1; then
   log_success "Thread analysis contact point $CONTACT_ACTION"
 else
-  log_error "Thread analysis contact point update failed:"
-  echo "$CONTACT_RESPONSE" | jq .
+  log_error "Thread analysis contact point update failed: $CONTACT_RESPONSE"
+  exit 1
 fi
 
 # Create thread analysis alert rule
@@ -366,6 +370,10 @@ ALERT_RESPONSE=$(curl -s -X POST -H "Content-Type: application/json" \
   -d "$THREAD_ALERT_PAYLOAD" \
   "$GRAFANA_URL/api/v1/provisioning/alert-rules")
 
+if ! echo "$ALERT_RESPONSE" | jq -e '.uid' > /dev/null 2>&1; then
+  log_error "Thread analysis alert rule creation failed: $ALERT_RESPONSE"
+  exit 1
+fi
 log_success "Thread analysis alert rule created"
 
 # Test Bedrock model access
@@ -378,7 +386,8 @@ if aws bedrock-runtime invoke-model \
   log_success "Bedrock model access verified"
   rm -f /tmp/bedrock-test.json
 else
-  log_warning "Bedrock model access test failed - Lambda may encounter issues"
+  log_error "Bedrock model access test failed (model access, region or IAM)"
+  exit 1
 fi
 
 
@@ -525,8 +534,12 @@ DASHBOARD_RESPONSE=$(curl -s -X POST -H "Content-Type: application/json" \
   -d "{\"dashboard\": $(cat /tmp/http-dashboard.json), \"overwrite\": true, \"folderId\": $FOLDER_ID}" \
   "$GRAFANA_URL/api/dashboards/db")
 
-HTTP_DASHBOARD_UID=$(echo "$DASHBOARD_RESPONSE" | jq -r '.uid')
+HTTP_DASHBOARD_UID=$(echo "$DASHBOARD_RESPONSE" | jq -r '.uid // empty' 2>/dev/null || true)
 rm /tmp/http-dashboard.json
+if [[ -z "$HTTP_DASHBOARD_UID" ]]; then
+  log_error "HTTP Metrics dashboard creation failed: $DASHBOARD_RESPONSE"
+  exit 1
+fi
 log_success "HTTP Metrics dashboard created: $HTTP_DASHBOARD_UID"
 
 # Create profiling analysis contact point
@@ -558,8 +571,8 @@ CONTACT_RESPONSE=$(curl -s -X POST -H "Content-Type: application/json" \
 if echo "$CONTACT_RESPONSE" | jq -e '.name' > /dev/null 2>&1; then
   log_success "Profiling analysis contact point created"
 else
-  log_error "Profiling analysis contact point creation failed:"
-  echo "$CONTACT_RESPONSE" | jq .
+  log_error "Profiling analysis contact point creation failed: $CONTACT_RESPONSE"
+  exit 1
 fi
 
 # Create profiling analysis alert rule
@@ -617,6 +630,7 @@ if echo "$ALERT_RESPONSE" | jq -e '.uid' > /dev/null 2>&1; then
   log_success "Profiling analysis alert rule created"
 else
   log_error "Profiling analysis alert rule creation failed: $ALERT_RESPONSE"
+  exit 1
 fi
 
 
@@ -681,8 +695,8 @@ POLICY_RESPONSE=$(curl -s -X PUT -H "Content-Type: application/json" \
 if echo "$POLICY_RESPONSE" | grep -q "policies updated"; then
   log_success "Thread + profiling routes upserted into the notification policy"
 else
-  log_error "Notification policy update failed:"
-  echo "$POLICY_RESPONSE"
+  log_error "Notification policy update failed: $POLICY_RESPONSE"
+  exit 1
 fi
 
 # =============================================================================
