@@ -70,7 +70,7 @@ export async function annotate(page, boxes) {
       const tag = document.createElement('div');
       tag.textContent = label;
       Object.assign(tag.style, {
-        position: 'absolute', right: '10px', top: '8px', color: '#e8412c',
+        position: 'absolute', right: '10px', bottom: '8px', color: '#e8412c',
         font: '600 30px -apple-system, "Segoe UI", sans-serif', background: 'rgba(255,255,255,0.85)',
         padding: '0 8px', borderRadius: '4px',
       });
