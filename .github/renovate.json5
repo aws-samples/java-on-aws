@@ -18,6 +18,7 @@
   prConcurrentLimit: 0,
   labels: ["dependencies"],
   dependencyDashboard: false,
+  rebaseWhen: "behind-base-branch",
   gitAuthor: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
   customDatasources: {
     "kiro-cli": {

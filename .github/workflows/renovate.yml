@@ -45,5 +45,6 @@ jobs:
         run: |
           for branch in $(gh api "repos/${REPO}/git/matching-refs/heads/renovate/" --jq '.[].ref | sub("^refs/heads/"; "")'); do
             echo "ci.yml on ${branch}"
-            gh workflow run ci.yml --repo "${REPO}" --ref "${branch}"
+            gh workflow run ci.yml --repo "${REPO}" --ref "${branch}" \
+              || echo "::warning::ci.yml could not start on ${branch}"
           done
