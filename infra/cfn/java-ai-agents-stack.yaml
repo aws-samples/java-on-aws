@@ -6,14 +6,6 @@ Conditions:
       - Ref: AWS::Region
       - us-east-1
 Outputs:
-  IdePassword:
-    Description: Workshop IDE Password
-    Export:
-      Name: ide-password
-    Value:
-      Fn::GetAtt:
-        - IdePasswordResource07883F17
-        - password
   IdeUrl:
     Description: Workshop IDE Url
     Export:
@@ -462,7 +454,7 @@ Resources:
       - CodeBuildReportLambdaFunctionA3C396F7
       - CodeBuildStartLambdaFunction8349284F
     Properties:
-      ContentHash: "1797103675056"
+      ContentHash: "1797107626744"
       ProjectName:
         Ref: CodeBuildProjectA0FF5539
       ServiceToken:
@@ -3184,7 +3176,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261212202755"
+            - "-20261212213346"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -3268,7 +3260,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261212202755"
+            - "-20261212213346"
       LoggingConfiguration:
         DestinationBucketName:
           Ref: WorkshopBucketAccessLogs476BAB88

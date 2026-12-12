@@ -41,7 +41,7 @@ WS_BUCKET="${WS_BUCKET:-$(aws ssm get-parameter --name workshop-bucket-name --qu
 WS_S3="s3://${WS_BUCKET}/ws-test"
 export WS_ACCOUNT WS_IDE_INSTANCE WS_BUCKET WS_S3 WS_REPO WS_STACK WS_LOCAL
 
-# ws_stack_output <key>: IdeUrl, IdePassword, ...
+# ws_stack_output <key>: IdeUrl, ...
 ws_stack_output() {
     aws cloudformation describe-stacks --stack-name "$WS_STACK" \
         --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text

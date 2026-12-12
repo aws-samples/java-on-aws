@@ -541,13 +541,6 @@ public class Ide extends Construct {
             .description("Workshop IDE Url")
             .exportName(instanceName + "-url")
             .build();
-
-        var idePasswordOutput = CfnOutput.Builder.create(stack, "IdePassword")
-            .value(getIdePassword(instanceName))
-            .description("Workshop IDE Password")
-            .exportName(instanceName + "-password")
-            .build();
-        idePasswordOutput.getNode().addDependency(ideSecretsManagerPassword);
     }
 
     public SecurityGroup getIdeSecurityGroup() {
