@@ -4,12 +4,12 @@
 //   tools  Claude Code in a fresh editor-area terminal lists the MCP tools of perf-sensor and
 //          eks-mcp, the Shell terminal in the panel -> OUT_DIR/tools.png. Starts interactive
 //          Claude sessions (two, see below): never while a ws-test runs.
-//   open   the IDE as it opens: Explorer, the editor-area terminal, the Shell terminal
-//          -> OUT_DIR/open.png
+//   open   the IDE as it opens, with numbered boxes on the Explorer (1), the Agent terminal in
+//          the editor area (2) and the Shell terminal in the panel (3) -> OUT_DIR/open.png
 //   scm    the Source Control view with SCM_FILE's diff open (default deployment.yaml)
 //          -> OUT_DIR/scm.png
 import { join } from 'node:path';
-import { open, palette, typeInTerminal, mask, clearToasts } from './ide-lib.mjs';
+import { open, palette, typeInTerminal, mask, clearToasts, annotate } from './ide-lib.mjs';
 
 const [what, out = '.'] = process.argv.slice(2);
 const { browser, page } = await open(process.env.IDE_URL);
@@ -63,6 +63,9 @@ await page.waitForTimeout(Number(process.env.IDE_SETTLE_MS ?? 0));
 await clearToasts(page);
 await page.waitForTimeout(1000);
 await mask(page);
+if (what === 'open') {
+  await annotate(page, [['.part.sidebar', '1'], ['.part.editor', '2'], ['.part.panel', '3']]);
+}
 await page.screenshot({ path: join(out, `${what}.png`) });
 if (what === 'tools') {
   await typeInTerminal(page, '/exit');

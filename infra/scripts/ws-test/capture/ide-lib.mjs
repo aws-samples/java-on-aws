@@ -51,3 +51,31 @@ export async function clearToasts(page) {
   await page.mouse.move(28, 820);
   await page.waitForTimeout(1500);
 }
+
+// Draw numbered red boxes over parts of the workbench, in the style of the setup pages'
+// screenshots. boxes: [[selector, label], ...]; a selector that matches nothing is skipped.
+export async function annotate(page, boxes) {
+  await page.evaluate((list) => {
+    for (const [selector, label] of list) {
+      const el = document.querySelector(selector);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      const box = document.createElement('div');
+      Object.assign(box.style, {
+        position: 'fixed', left: `${r.left + 4}px`, top: `${r.top + 4}px`,
+        width: `${r.width - 8}px`, height: `${r.height - 8}px`,
+        boxSizing: 'border-box', border: '3px solid #e8412c', borderRadius: '2px', zIndex: 100000,
+        pointerEvents: 'none',
+      });
+      const tag = document.createElement('div');
+      tag.textContent = label;
+      Object.assign(tag.style, {
+        position: 'absolute', right: '10px', top: '8px', color: '#e8412c',
+        font: '600 30px -apple-system, "Segoe UI", sans-serif', background: 'rgba(255,255,255,0.85)',
+        padding: '0 8px', borderRadius: '4px',
+      });
+      box.appendChild(tag);
+      document.body.appendChild(box);
+    }
+  }, boxes);
+}
