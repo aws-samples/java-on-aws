@@ -32,8 +32,7 @@ CODE_SERVER_SETTINGS='{
   "chat.disableAIFeatures": true,
   "chat.agent.enabled": false,
   "chat.commandCenter.enabled": false,
-  "workbench.settings.showAISearchToggle": false,
-  "workbench.secondarySideBar.defaultVisibility": "hidden"
+  "workbench.settings.showAISearchToggle": false
 }'
 
 install_code_server() {

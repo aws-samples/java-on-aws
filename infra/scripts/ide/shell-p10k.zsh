@@ -1,11 +1,11 @@
 # Instant prompt - makes prompt appear instantly while zsh loads
 typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
 
-# Left prompt: directory, git status, prompt symbol
-typeset -g POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(dir vcs newline prompt_char)
+# Left prompt: directory, prompt symbol
+typeset -g POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(dir newline prompt_char)
 
-# Right prompt: status, duration, jobs, k8s context, aws profile
-typeset -g POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS=(status command_execution_time background_jobs kubecontext aws newline)
+# Right prompt: status, duration, jobs
+typeset -g POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS=(status command_execution_time background_jobs newline)
 
 # Visual style
 typeset -g POWERLEVEL9K_MODE=powerline

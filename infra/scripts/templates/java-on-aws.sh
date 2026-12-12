@@ -55,21 +55,8 @@ else
     exit 1
 fi
 
-# Phase 6: Simplify p10k prompt (remove vcs, kubecontext, aws)
-log_info "Phase 6: Simplifying p10k prompt..."
-P10K_FILE="$HOME/.p10k.zsh"
-if [[ -f "$P10K_FILE" ]]; then
-    # Remove vcs from left prompt
-    sed -i "s/POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(dir vcs newline prompt_char)/POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(dir newline prompt_char)/" "$P10K_FILE"
-    # Remove kubecontext and aws from right prompt
-    sed -i "s/POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS=(status command_execution_time background_jobs kubecontext aws newline)/POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS=(status command_execution_time background_jobs newline)/" "$P10K_FILE"
-    log_success "p10k prompt simplified"
-else
-    log_warning "p10k.zsh not found, skipping prompt customization"
-fi
-
-# Phase 7: Verify the environment the pages use
-log_info "Phase 7: Verifying the environment..."
+# Phase 6: Verify the environment the pages use
+log_info "Phase 6: Verifying the environment..."
 if bash "$SCRIPT_DIR/../deploy/java-on-aws/verify.sh"; then
     log_success "Environment verified"
 else

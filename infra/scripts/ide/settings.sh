@@ -1,8 +1,15 @@
 #!/bin/bash
 # =============================================================================
 # Common IDE settings - sourced by bootstrap.sh, code-editor.sh and code-server.sh.
-# Both editors get the same user settings, extensions, default folder and Caddy setup;
-# the editor scripts add only what is specific to their editor.
+# Both editors get the same user settings, extensions, default folder, terminal layout and
+# Caddy setup; the editor scripts add only what is specific to their editor.
+#
+# Terminal layout, the same in every workshop: the IDE opens a zsh terminal in ~/environment
+# in the editor area (the Agent terminal, workbench.startupEditor), and the user-level task
+# "Shell" (tasks.json, runOn folderOpen) opens the Shell terminal in the bottom panel each
+# time the IDE opens. task.allowAutomaticTasks runs the task without asking;
+# terminal.integrated.environmentChangesIndicator off keeps the warning badge off terminals
+# an agent extension asks to relaunch; the secondary side bar, which opens empty, is hidden.
 #
 # Sets, for the editor in IDE_TYPE (code-server or code-editor, default code-server):
 #   IDE_DATA_DIR  the editor's data folder (coder.json, User/)
@@ -38,6 +45,9 @@ IDE_SETTINGS='{
   "workbench.colorTheme": "Quiet Light",
   "security.workspace.trust.enabled": false,
   "workbench.startupEditor": "terminal",
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "task.allowAutomaticTasks": "on",
+  "terminal.integrated.environmentChangesIndicator": "off",
   "update.mode": "none",
   "telemetry.telemetryLevel": "off",
   "terminal.integrated.defaultProfile.linux": "zsh",
@@ -49,11 +59,27 @@ IDE_SETTINGS='{
   "java.recommendations.dependency.analytics.show": false
 }'
 
+# User-level tasks: the Shell terminal in the bottom panel, opened with the folder
+IDE_TASKS='{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Shell",
+      "type": "shell",
+      "command": "exec zsh -l",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {"reveal": "always", "panel": "dedicated", "focus": false, "showReuseMessage": false, "echo": false},
+      "runOptions": {"runOn": "folderOpen"}
+    }
+  ]
+}'
+
 # =============================================================================
 # Shared Functions
 # =============================================================================
 
-# Write the user settings: IDE_SETTINGS plus the editor's own keys
+# Write the user settings (IDE_SETTINGS plus the editor's own keys) and the Shell task
 # Usage: write_ide_settings <user> [extra_settings_json]
 write_ide_settings() {
     local user="$1"
@@ -63,6 +89,7 @@ write_ide_settings() {
     sudo -u "$user" mkdir -p "$IDE_USER_DIR"
     jq -n --argjson base "$IDE_SETTINGS" --argjson extra "$extra" '$base + $extra' \
         | sudo -u "$user" tee "$IDE_USER_DIR/settings.json" >/dev/null
+    printf '%s\n' "$IDE_TASKS" | sudo -u "$user" tee "$IDE_USER_DIR/tasks.json" >/dev/null
 }
 
 # Install Caddy on port 80 with the given site configuration

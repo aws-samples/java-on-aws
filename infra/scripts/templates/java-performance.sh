@@ -9,8 +9,7 @@
 # cluster is still being created, which is the longest wait of the bootstrap.
 #
 #   A  background   app-prepare (repo + :latest), prebuild fallbacks, profiler image,
-#                   sensor image, skills.sh, claude-code.sh, kiro-cli.sh, IDE terminal layout,
-#                   prompt
+#                   sensor image, skills.sh, claude-code.sh, kiro-cli.sh
 #   B  cluster      eks.sh (waits for ACTIVE), nodepool-pin, metrics-server
 #   C  monitoring   Prometheus, Pyroscope, Grafana (shared setup/monitoring.sh)
 #      --- wait for A ---
@@ -54,13 +53,6 @@ stage "A (background): repo + images + Claude Code"
   bash "$DEPLOY/skills.sh"
   bash "$DEPLOY/claude-code.sh"
   bash "$DEPLOY/kiro-cli.sh"
-  bash "$DEPLOY/ide-layout.sh"
-  # Prompt: drop vcs, kubecontext and aws segments (three terminals, less noise).
-  P10K="$HOME/.p10k.zsh"
-  if [ -f "$P10K" ]; then
-    sed -i "s/POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(dir vcs newline prompt_char)/POWERLEVEL9K_LEFT_PROMPT_ELEMENTS=(dir newline prompt_char)/" "$P10K"
-    sed -i "s/POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS=(status command_execution_time background_jobs kubecontext aws newline)/POWERLEVEL9K_RIGHT_PROMPT_ELEMENTS=(status command_execution_time background_jobs newline)/" "$P10K"
-  fi
 ) >"$A_LOG" 2>&1 &
 A_PID=$!
 
