@@ -16,8 +16,8 @@ AWS_CLI_VERSION="2.43.5"
 log_info "Updating system packages..."
 retry_critical "System package update" "dnf update -y -q"
 
-log_info "Installing jq and Docker..."
-retry_critical "jq and Docker" "dnf install -y -q jq docker"
+log_info "Installing jq, Docker and libatomic (needed by Node.js)..."
+retry_critical "jq, Docker and libatomic" "dnf install -y -q jq docker libatomic"
 service docker start
 usermod -aG docker ec2-user
 
