@@ -251,7 +251,7 @@ cat > "$GRAFANA_VALUES_FILE" <<EOF
 # 1.17.0 is the combination that loads over HTTP.
 image:
   # renovate: datasource=docker depName=grafana/grafana
-  tag: "12.3.11"
+  tag: "12.4.17"
 
 # Profiles Drilldown, pinned to 1.17.0: the 2.x line calls crypto.randomUUID()
 # at load, which browsers expose only over HTTPS/localhost, so it fails over the
