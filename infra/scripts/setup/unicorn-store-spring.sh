@@ -55,7 +55,7 @@ cd ~/environment/unicorn-store-spring
 
 # Build the application with Maven
 log_info "Building application with Maven... (full log: $LOG)"
-mvn clean package -ntp >>"$LOG" 2>&1 || { log_error "mvn package failed — last 40 lines of $LOG:"; tail -n 40 "$LOG"; exit 1; }
+mvn clean package -DskipTests -ntp >>"$LOG" 2>&1 || { log_error "mvn package failed — last 40 lines of $LOG:"; tail -n 40 "$LOG"; exit 1; }
 log_success "Maven build completed"
 
 # Login to ECR

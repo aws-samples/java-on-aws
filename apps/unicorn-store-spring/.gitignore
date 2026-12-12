@@ -27,3 +27,6 @@ release.properties
 # Test output
 *.exec
 test-output/
+
+# jqwik
+.jqwik-database
