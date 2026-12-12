@@ -51,9 +51,9 @@ FROM public.ecr.aws/docker/library/maven:3-amazoncorretto-25-al2023 AS builder
 RUN yum install -y wget tar gzip
 
 RUN cd /tmp && \
-    wget -q https://github.com/async-profiler/async-profiler/releases/download/v4.3/async-profiler-4.3-linux-x64.tar.gz && \
+    wget -q https://github.com/async-profiler/async-profiler/releases/download/v4.4/async-profiler-4.4-linux-x64.tar.gz && \
     mkdir /async-profiler && \
-    tar -xzf ./async-profiler-4.3-linux-x64.tar.gz -C /async-profiler --strip-components=1
+    tar -xzf ./async-profiler-4.4-linux-x64.tar.gz -C /async-profiler --strip-components=1
 
 COPY ./pom.xml ./pom.xml
 COPY src ./src/
