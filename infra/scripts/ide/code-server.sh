@@ -54,7 +54,7 @@ install_code_server() {
     rm -f /tmp/code-server.tar.gz
     ln -sf "$IDE_CLI" /usr/local/bin/code-server
 
-    install_with_version "code-server" "test -x '$IDE_CLI'" "'$IDE_CLI' --version"
+    install_with_version "code-server" "test -x '$IDE_CLI'" "jq -r .version '$CODE_SERVER_DIR/package.json'"
 }
 
 configure_code_server() {

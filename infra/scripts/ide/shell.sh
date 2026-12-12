@@ -85,13 +85,13 @@ export NVM_DIR="$HOME/.nvm"
 alias ll='ls -la'
 alias k=kubectl
 
-# Dynamic code alias - detect installed IDE and use correct CLI
-if [ -d "/home/ec2-user/.local/lib/code-editor-"* ]; then
-    # AWS Code Editor - use remote-cli for opening files in running instance
-    alias code="$(echo /home/ec2-user/.local/lib/code-editor-*/dist/bin/remote-cli/code)"
-elif [ -x /opt/code-server/bin/code-server ]; then
-    # code-server - opens files in the running instance from its terminals
+# code opens files in the running IDE (IDE_TYPE from workshop.sh); (N): no error without a match
+if [ "$IDE_TYPE" = "code-server" ]; then
     alias code=/opt/code-server/bin/code-server
+else
+    for cli in /home/ec2-user/.local/lib/code-editor-*/dist/bin/remote-cli/code(N); do
+        alias code="$cli"
+    done
 fi
 
 # kubectl completion
