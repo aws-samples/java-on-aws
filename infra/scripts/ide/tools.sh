@@ -91,7 +91,7 @@ install_maven() {
     local mvn_filename=apache-maven-${MAVEN_VERSION}-bin.tar.gz
     local mvn_url="https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/${mvn_filename}"
 
-    retry_critical "Maven ${MAVEN_VERSION}" "curl -sS -4 -L '$mvn_url' | tar -xz"
+    retry_critical "Maven ${MAVEN_VERSION}" "curl -fsS -4 -L '$mvn_url' | tar -xz"
     sudo mv "$mvn_foldername" /usr/lib/maven
     echo "export M2_HOME=/usr/lib/maven" | sudo tee -a /etc/profile.d/workshop.sh >/dev/null
     echo "export PATH=\${PATH}:\${M2_HOME}/bin" | sudo tee -a /etc/profile.d/workshop.sh >/dev/null
@@ -114,7 +114,7 @@ install_aws_tools() {
     fi
     retry_critical "Session Manager Plugin download" \
         "curl -fsSL 'https://s3.amazonaws.com/session-manager-downloads/plugin/${SESSION_MANAGER_PLUGIN_VERSION}/${SSM_ARCH}/session-manager-plugin.rpm' -o session-manager-plugin.rpm"
-    install_with_version "Session Manager Plugin" "sudo dnf -q install -y session-manager-plugin.rpm" "session-manager-plugin --version 2>/dev/null | head -1"
+    retry_critical "Session Manager Plugin ${SESSION_MANAGER_PLUGIN_VERSION}" "sudo dnf -q install -y session-manager-plugin.rpm"
     rm session-manager-plugin.rpm
 }
 
