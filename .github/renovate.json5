@@ -6,8 +6,8 @@
 //   # renovate: datasource=<datasource> depName=<name> [registryUrl=<url>] [versioning=<v>] [extractVersion=<regex>]
 //   NAME="<version>"            or   NAME="${NAME:-<version>}"
 // A commit pin uses:  # renovate: datasource=git-refs depName=<git URL> branch=<branch>
-// Runs from .github/workflows/renovate.yml. Ticking an item in the Dependency Dashboard
-// issue takes effect at the next run (monthly, or "Run workflow" by hand).
+// Runs from .github/workflows/renovate.yml (monthly, or "Run workflow" by hand). Every update
+// is a pull request; there is no Dependency Dashboard issue.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["config:recommended"],
@@ -17,6 +17,7 @@
   prHourlyLimit: 0,
   prConcurrentLimit: 0,
   labels: ["dependencies"],
+  dependencyDashboard: false,
   gitAuthor: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
   customDatasources: {
     "kiro-cli": {
@@ -93,12 +94,6 @@
       allowedVersions: "<13",
     },
     {
-      description: "Hold major versions for a decision: Helm, Maven",
-      matchPackageNames: ["helm/helm", "org.apache.maven:apache-maven"],
-      matchUpdateTypes: ["major"],
-      dependencyDashboardApproval: true,
-    },
-    {
       description: "One pull request for the IDE tools",
       matchFileNames: ["infra/scripts/ide/**"],
       matchUpdateTypes: ["minor", "patch", "digest"],
@@ -112,11 +107,10 @@
       groupName: "Cluster components",
     },
     {
-      description: "EKS version, kubectl and the Lambda's kubernetes client move together, after approval in the dashboard",
+      description: "EKS version, kubectl and the Lambda's kubernetes client move together",
       matchPackageNames: ["amazon-eks", "kubernetes/kubernetes", "kubernetes"],
       matchUpdateTypes: ["minor", "major"],
       groupName: "Kubernetes",
-      dependencyDashboardApproval: true,
     },
     {
       description: "EKS MCP Server is pinned in the IDE and the deploy scripts: one pull request for all",
