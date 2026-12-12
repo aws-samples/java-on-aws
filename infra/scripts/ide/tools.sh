@@ -80,7 +80,7 @@ install_nodejs() {
     [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
 
     retry_critical "Node.js ${NODE_VERSION}" "nvm install ${NODE_VERSION}"
-    echo "✅ Success: npm $(npm --version)"
+    install_with_version "Node.js runtime" "node --version >/dev/null && npm --version >/dev/null" "echo node \$(node --version), npm \$(npm --version)"
     retry_critical "CDK ${CDK_CLI_VERSION}" "npm install -g aws-cdk@${CDK_CLI_VERSION}"
     retry_critical "Artillery ${ARTILLERY_VERSION}" "npm install -g artillery@${ARTILLERY_VERSION}"
 }
