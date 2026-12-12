@@ -514,7 +514,7 @@ Resources:
       - CodeBuildReportLambdaFunctionA3C396F7
       - CodeBuildStartLambdaFunction8349284F
     Properties:
-      ContentHash: "1797074117175"
+      ContentHash: "1797097679539"
       ProjectName:
         Ref: CodeBuildProjectA0FF5539
       ServiceToken:
@@ -1707,7 +1707,7 @@ Resources:
           Compress: true
           OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3
           TargetOriginId: WorkshopStackIdeDistributionOrigin10FECA386
-          ViewerProtocolPolicy: allow-all
+          ViewerProtocolPolicy: redirect-to-https
         Enabled: true
         HttpVersion: http2
         IPV6Enabled: true
@@ -1833,7 +1833,7 @@ Resources:
               - |-
                 "
                 export ARCH="x86_64"
-                export IDE_TYPE="code-editor"
+                export IDE_TYPE="code-server"
                 export WAIT_CONDITION_HANDLE_URL="
               - Ref: IdeWaitConditionHandleE8345861
               - |-
@@ -4591,7 +4591,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261212121517"
+            - "-20261212184759"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -4675,7 +4675,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261212121517"
+            - "-20261212184759"
       LoggingConfiguration:
         DestinationBucketName:
           Ref: WorkshopBucketAccessLogs476BAB88

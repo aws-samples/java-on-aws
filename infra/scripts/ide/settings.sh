@@ -4,15 +4,16 @@
 # Both editors get the same user settings, extensions, default folder and Caddy setup;
 # the editor scripts add only what is specific to their editor.
 #
-# Sets, for the editor in IDE_TYPE (code-editor or code-server, default code-editor):
+# Sets, for the editor in IDE_TYPE (code-server or code-editor, default code-server):
 #   IDE_DATA_DIR  the editor's data folder (coder.json, User/)
 #   IDE_USER_DIR  the editor's user settings folder (settings.json, tasks.json)
 #   IDE_CLI       the editor's command line (extensions; opens files from its terminals)
 # Sourcing this file only defines variables and functions.
 # =============================================================================
 
-# Extensions to install, as <id>@<version> (managed by Renovate)
-EXTENSIONS="vscjava.vscode-java-pack@0.31.2,ms-azuretools.vscode-docker@2.0.0,ms-kubernetes-tools.vscode-kubernetes-tools@1.3.29,vmware.vscode-boot-dev-pack@0.2.2"
+# Extensions to install, as <id>@<version>. Kubernetes Tools 2.x needs VS Code 1.146 or later:
+# with IDE_TYPE=code-editor (Code Editor 1.108) use ms-kubernetes-tools.vscode-kubernetes-tools@1.3.29
+EXTENSIONS="vscjava.vscode-java-pack@0.31.2,ms-azuretools.vscode-docker@2.0.0,ms-kubernetes-tools.vscode-kubernetes-tools@2.0.0,vmware.vscode-boot-dev-pack@0.2.2"
 
 # Extensions to uninstall (pre-installed but unwanted)
 EXTENSIONS_UNINSTALL="AmazonWebServices.aws-toolkit-vscode,AmazonWebServices.amazon-q-vscode"
@@ -20,14 +21,14 @@ EXTENSIONS_UNINSTALL="AmazonWebServices.aws-toolkit-vscode,AmazonWebServices.ama
 # Default workspace folder
 DEFAULT_WORKSPACE="/home/ec2-user/environment"
 
-case "${IDE_TYPE:-code-editor}" in
-    code-server)
-        IDE_DATA_DIR="/home/ec2-user/.local/share/code-server"
-        IDE_CLI="/opt/code-server/bin/code-server"
-        ;;
-    *)
+case "${IDE_TYPE:-code-server}" in
+    code-editor)
         IDE_DATA_DIR="/home/ec2-user/.code-editor-server/data"
         IDE_CLI="/home/ec2-user/.local/bin/code-editor-server"
+        ;;
+    *)
+        IDE_DATA_DIR="/home/ec2-user/.local/share/code-server"
+        IDE_CLI="/opt/code-server/bin/code-server"
         ;;
 esac
 IDE_USER_DIR="${IDE_DATA_DIR}/User"

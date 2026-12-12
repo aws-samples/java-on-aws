@@ -101,7 +101,7 @@ public class Ide extends Construct {
         private int diskSize = 50;
         private IVpc vpc;
         private IdeArch ideArch = IdeArch.X86_64_AMD;
-        private IdeType ideType = IdeType.CODE_EDITOR;
+        private IdeType ideType = IdeType.CODE_SERVER;
         private List<ISecurityGroup> additionalSecurityGroups = new ArrayList<>();
         private int bootstrapTimeoutMinutes = 45;
         private String gitBranch = "main";

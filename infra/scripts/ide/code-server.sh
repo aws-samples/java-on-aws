@@ -25,9 +25,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/functions.sh"
 source "${SCRIPT_DIR}/settings.sh"
 
-# Kubernetes Tools 2.x needs VS Code 1.146 or later; the shared list keeps the version Code Editor 1.108 runs
-KUBERNETES_TOOLS_VERSION="2.0.0"
-EXTENSIONS=$(echo "$EXTENSIONS" | sed "s/ms-kubernetes-tools\.vscode-kubernetes-tools@[^,]*/ms-kubernetes-tools.vscode-kubernetes-tools@${KUBERNETES_TOOLS_VERSION}/")
 # Settings code-server needs on top of IDE_SETTINGS (Code Editor has no AI features in its build)
 CODE_SERVER_SETTINGS='{
   "extensions.autoUpdate": false,

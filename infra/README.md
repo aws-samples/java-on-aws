@@ -360,8 +360,8 @@ Scripts detect architecture and download appropriate binaries for kubectl, SAM C
 ### IDE Types
 
 A workshop picks its IDE with `"ide"` in `workshops.json` (`IdeType` in the CDK); both open from `IdeUrl` without a login page:
-- `code-editor` (default): AWS Code Editor, the password as its connection token (`?tkn=`)
-- `code-server`: code-server behind Caddy, which turns `?tkn=` into code-server's session cookie and serves forwarded ports at `/ports/<port>/`
+- `code-server` (default): code-server behind Caddy, which turns `?tkn=` into code-server's session cookie and serves forwarded ports at `/ports/<port>/`
+- `code-editor`: AWS Code Editor, the password as its connection token (`?tkn=`)
 
 ### IDE Architecture
 

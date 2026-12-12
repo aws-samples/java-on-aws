@@ -70,9 +70,9 @@ public class WorkshopStack extends Stack {
             : List.of();
     }
 
-    /** IDE for the template from ../workshops.json ("ide": code-editor or code-server); Code Editor if unset. */
+    /** IDE for the template from ../workshops.json ("ide": code-server or code-editor); code-server if unset. */
     private static Ide.IdeType loadIdeType(JSONObject workshop) {
-        return workshop.has("ide") ? Ide.IdeType.fromScriptName(workshop.getString("ide")) : Ide.IdeType.CODE_EDITOR;
+        return workshop.has("ide") ? Ide.IdeType.fromScriptName(workshop.getString("ide")) : Ide.IdeType.CODE_SERVER;
     }
 
     public WorkshopStack(final Construct scope, final String id, final StackProps props) {
