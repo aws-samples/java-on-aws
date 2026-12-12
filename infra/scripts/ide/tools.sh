@@ -39,7 +39,7 @@ CDK_CLI_VERSION="2.1149.0"
 # renovate: datasource=npm depName=artillery
 ARTILLERY_VERSION="2.0.34"
 # renovate: datasource=maven depName=org.apache.maven:apache-maven
-MAVEN_VERSION="3.9.16"
+MAVEN_VERSION="3.10.3"
 # renovate: datasource=github-releases depName=aws/aws-sam-cli extractVersion=^v(?<version>.+)$
 SAM_CLI_VERSION="1.174.1"
 # renovate: datasource=github-tags depName=aws/session-manager-plugin versioning=loose
