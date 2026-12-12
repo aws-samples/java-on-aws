@@ -1,76 +1,10 @@
-Metadata:
-  cdk_nag:
-    rules_to_suppress:
-      - id: AwsSolutions-APIG1
-        reason: API Gateway access logging not needed for workshop
-      - id: AwsSolutions-APIG2
-        reason: API Gateway request validation not needed for workshop
-      - id: AwsSolutions-APIG3
-        reason: Workshop API Gateways do not need AWS WAF
-      - id: AwsSolutions-APIG4
-        reason: Workshop environment does not require API Gateway authorization
-      - id: AwsSolutions-APIG6
-        reason: API Gateway access logging not needed for workshop
-      - id: AwsSolutions-COG4
-        reason: Workshop environment does not require Cognito User Pool authorization
-      - applies_to:
-          - regex: /^Policy::.*$/g
-        id: AwsSolutions-IAM4
-        reason: AWS managed policies are acceptable for the ephemeral workshop environment
-      - applies_to:
-          - regex: /^(Action|Resource)::.*$/g
-        id: AwsSolutions-IAM5
-        reason: Wildcard permissions are acceptable for the ephemeral workshop environment
-      - id: AwsSolutions-RDS2
-        reason: Workshop non-sensitive test database does not need encryption at rest
-      - id: AwsSolutions-RDS3
-        reason: Workshop environment does not need Multi-AZ to reduce cost
-      - id: AwsSolutions-RDS6
-        reason: Workshop environment uses user/password authentication
-      - id: AwsSolutions-RDS10
-        reason: Workshop environment is ephemeral - database deleted at end
-      - id: AwsSolutions-RDS11
-        reason: Database in private subnet can use default port
-      - id: AwsSolutions-RDS13
-        reason: Workshop database does not need backups
-      - id: AwsSolutions-VPC7
-        reason: Workshop environment does not need VPC flow logs
-      - id: AwsSolutions-EC23
-        reason: Workshop security groups allow broad access for learning
-      - id: AwsSolutions-SMG4
-        reason: Ephemeral workshop environment does not need secret rotation
-      - id: AwsSolutions-CFR1
-        reason: Workshop environment should be accessible from any geo
-      - id: AwsSolutions-CFR2
-        reason: Ephemeral workshop environment does not need WAF
-      - id: AwsSolutions-CFR3
-        reason: Ephemeral workshop environment does not need logging
-      - id: AwsSolutions-CFR4
-        reason: Workshop IDE uses HTTP origin
-      - id: AwsSolutions-CFR5
-        reason: Workshop IDE uses HTTP origin
-      - id: AwsSolutions-EKS1
-        reason: Workshop EKS cluster uses public access for learning
-      - id: AwsSolutions-EKS2
-        reason: Workshop EKS cluster does not need control plane logging
-      - id: AwsSolutions-EC28
-        reason: Workshop instance does not need detailed monitoring
-      - id: AwsSolutions-EC29
-        reason: Workshop instance does not need termination protection
-      - id: AwsSolutions-CB4
-        reason: CodeBuild uses default AWS-managed CMK for S3
-      - id: AwsSolutions-S1
-        reason: Workshop S3 bucket does not need access logs
-      - id: AwsSolutions-L1
-        reason: Workshop environment uses CDK default Lambda runtimes
-      - id: AwsSolutions-ELB2
-        reason: Workshop environment does not need ALB logs
-      - id: AwsSolutions-ECS2
-        reason: Workshop environment uses temporary containers
-      - id: AwsSolutions-ECS4
-        reason: Workshop environment does not need Container Insights
-      - id: CdkNagValidationFailure
-        reason: Suppress CDK Nag validation warnings
+# Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: MIT-0
+Conditions:
+  IdeIsUsEast1C8D91B94:
+    Fn::Equals:
+      - Ref: AWS::Region
+      - us-east-1
 Outputs:
   IdePassword:
     Description: Workshop IDE Password
@@ -152,6 +86,28 @@ Resources:
     Type: AWS::IAM::Role
   CfnPreDeleteCleanupFA953B95:
     DeletionPolicy: Delete
+    DependsOn:
+      - VpcIGW488B0FEB
+      - VpcPrivateSubnet1DefaultRouteF704DE9F
+      - VpcPrivateSubnet1RouteTable901BAEEE
+      - VpcPrivateSubnet1RouteTableAssociation2BC202CB
+      - VpcPrivateSubnet1Subnet67A4DBCB
+      - VpcPrivateSubnet2DefaultRoute5FAC9901
+      - VpcPrivateSubnet2RouteTable1EA00C9D
+      - VpcPrivateSubnet2RouteTableAssociationFA51927B
+      - VpcPrivateSubnet2SubnetC8EB537D
+      - VpcPublicSubnet1DefaultRoute0F5C6C43
+      - VpcPublicSubnet1EIP2293BAA3
+      - VpcPublicSubnet1NATGateway8185E366
+      - VpcPublicSubnet1RouteTable431DD755
+      - VpcPublicSubnet1RouteTableAssociationBBCB7AA1
+      - VpcPublicSubnet1Subnet8E8DEDC0
+      - VpcPublicSubnet2DefaultRouteD629179A
+      - VpcPublicSubnet2RouteTable77FB35FC
+      - VpcPublicSubnet2RouteTableAssociation3AFE92E6
+      - VpcPublicSubnet2SubnetA811849C
+      - VpcC3027511
+      - VpcVPCGW42EC8516
     Properties:
       BucketNames:
         - Ref: WorkshopBucketFD5BC43F
@@ -171,6 +127,9 @@ Resources:
     Properties:
       Code:
         ZipFile: |
+          # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+          # SPDX-License-Identifier: MIT-0
+
           import boto3
           import time
           import cfnresponse
@@ -286,28 +245,34 @@ Resources:
 
               print("GuardDuty security group cleanup completed")
 
-          def cleanup_s3_buckets(bucket_names):
-              """Delete only the S3 buckets supplied by the stack."""
+          def cleanup_s3_buckets(bucket_names, attempts=6, retry_delay=10):
+              """Empty and delete the S3 buckets supplied by the stack, each up to `attempts` times.
+              Raises if a bucket remains, so the custom resource reports FAILED."""
+              remaining = []
               for bucket_name in bucket_names:
-                  print(f"Deleting S3 bucket: {bucket_name}")
-                  empty_bucket(bucket_name)
-                  try:
-                      s3.delete_bucket(Bucket=bucket_name)
-                      print(f"Deleted bucket: {bucket_name}")
-                  except Exception as e:
-                      print(f"Error deleting bucket {bucket_name}: {e}")
-
+                  if not delete_bucket(bucket_name, attempts, retry_delay):
+                      remaining.append(bucket_name)
+              if remaining:
+                  raise RuntimeError(f"S3 buckets not deleted: {remaining}")
               print("S3 bucket cleanup completed")
 
-          def empty_bucket(bucket_name):
-              """Delete all objects and versions from a bucket using boto3 resource API."""
-              try:
-                  bucket = s3_resource.Bucket(bucket_name)
-                  # Delete all object versions (handles both versioned and non-versioned buckets)
-                  bucket.object_versions.delete()
-                  print(f"Emptied bucket: {bucket_name}")
-              except Exception as e:
-                  print(f"Error emptying bucket {bucket_name}: {e}")
+          def delete_bucket(bucket_name, attempts, retry_delay):
+              """Empty and delete one bucket. Returns True once the bucket is gone."""
+              for attempt in range(1, attempts + 1):
+                  try:
+                      # Delete all object versions (handles both versioned and non-versioned buckets)
+                      s3_resource.Bucket(bucket_name).object_versions.delete()
+                      s3.delete_bucket(Bucket=bucket_name)
+                      print(f"Deleted bucket: {bucket_name}")
+                      return True
+                  except Exception as e:
+                      if getattr(e, 'response', {}).get('Error', {}).get('Code') == 'NoSuchBucket':
+                          print(f"Bucket already deleted: {bucket_name}")
+                          return True
+                      print(f"Attempt {attempt}/{attempts} for bucket {bucket_name}: {e}")
+                      if attempt < attempts:
+                          time.sleep(retry_delay)
+              return False
 
           def wait_for_deletion(endpoint_ids, max_wait=300):
               """Poll until endpoints are fully deleted (not just deleting) or timeout."""
@@ -335,14 +300,17 @@ Resources:
                       raise
 
               print(f"Timeout waiting for endpoint deletion after {max_wait}s")
-      Description: Cleanup VPC endpoints, CloudWatch logs, and S3 buckets before stack deletion
+      Description: Cleanup VPC endpoints and S3 buckets before stack deletion
       FunctionName: workshop-cfn-pre-delete-cleanup
       Handler: index.lambda_handler
+      LoggingConfig:
+        LogGroup:
+          Ref: CfnPreDeleteCleanupFunctionLogGroupE77CC8F5
       Role:
         Fn::GetAtt:
           - CfnPreDeleteCleanupRole2BF62B3D
           - Arn
-      Runtime: python3.13
+      Runtime: python3.15
       Tags:
         - Key: WorkshopDeploymentId
           Value:
@@ -353,6 +321,20 @@ Resources:
           Value: cloudformation
       Timeout: 600
     Type: AWS::Lambda::Function
+  CfnPreDeleteCleanupFunctionLogGroupE77CC8F5:
+    DeletionPolicy: Delete
+    Properties:
+      RetentionInDays: 7
+      Tags:
+        - Key: WorkshopDeploymentId
+          Value:
+            Ref: AWS::StackId
+        - Key: WorkshopId
+          Value: java-ai-agents
+        - Key: WorkshopOwner
+          Value: cloudformation
+    Type: AWS::Logs::LogGroup
+    UpdateReplacePolicy: Delete
   CfnPreDeleteCleanupRole2BF62B3D:
     Properties:
       AssumeRolePolicyDocument:
@@ -476,13 +458,11 @@ Resources:
       - CodeBuildCompleteRuleAllowEventRuleWorkshopStackCodeBuildReportLambdaFunctionD77C60919E0B0C89
       - CodeBuildCompleteRuleEE9277E8
       - CodeBuildPendingBuilds19869454
-      - CodeBuildProjectPolicyDocument567377F5
       - CodeBuildProjectA0FF5539
-      - CodeBuildProjectSecurityGroup7CE557B3
       - CodeBuildReportLambdaFunctionA3C396F7
       - CodeBuildStartLambdaFunction8349284F
     Properties:
-      ContentHash: "1787685841704"
+      ContentHash: "1797103675056"
       ProjectName:
         Ref: CodeBuildProjectA0FF5539
       ServiceToken:
@@ -609,11 +589,6 @@ Resources:
     Type: AWS::IAM::Policy
   CodeBuildPendingBuilds19869454:
     DeletionPolicy: Delete
-    Metadata:
-      cdk_nag:
-        rules_to_suppress:
-          - id: AwsSolutions-DDB3
-            reason: The table stores short-lived CloudFormation callback state and does not require point-in-time recovery
     Properties:
       AttributeDefinitions:
         - AttributeName: BuildId
@@ -636,8 +611,6 @@ Resources:
     Type: AWS::DynamoDB::Table
     UpdateReplacePolicy: Delete
   CodeBuildProjectA0FF5539:
-    DependsOn:
-      - CodeBuildProjectPolicyDocument567377F5
     Properties:
       Artifacts:
         Type: NO_ARTIFACTS
@@ -647,16 +620,21 @@ Resources:
       Environment:
         ComputeType: BUILD_GENERAL1_MEDIUM
         EnvironmentVariables:
-          - Name: GIT_BRANCH
-            Type: PLAINTEXT
-            Value: main
           - Name: TEMPLATE_TYPE
             Type: PLAINTEXT
             Value: java-ai-agents
-        Image: aws/codebuild/amazonlinux2-x86_64-standard:5.0
+          - Name: GIT_BRANCH
+            Type: PLAINTEXT
+            Value: main
+        Image: aws/codebuild/amazonlinux-x86_64-standard:6.0
         ImagePullCredentialsType: CODEBUILD
         PrivilegedMode: false
         Type: LINUX_CONTAINER
+      LogsConfig:
+        CloudWatchLogs:
+          GroupName:
+            Ref: CodeBuildProjectLogGroup8E24F361
+          Status: ENABLED
       Name: workshop-setup
       ServiceRole:
         Fn::GetAtt:
@@ -693,133 +671,11 @@ Resources:
         - Key: WorkshopOwner
           Value: cloudformation
       TimeoutInMinutes: 30
-      VpcConfig:
-        SecurityGroupIds:
-          - Fn::GetAtt:
-              - CodeBuildProjectSecurityGroup7CE557B3
-              - GroupId
-        Subnets:
-          - Ref: VpcPrivateSubnet1Subnet67A4DBCB
-          - Ref: VpcPrivateSubnet2SubnetC8EB537D
-        VpcId:
-          Ref: VpcC3027511
     Type: AWS::CodeBuild::Project
-  CodeBuildProjectPolicyDocument567377F5:
-    Metadata:
-      checkov:
-        skip:
-          - comment: CodeBuild requires ec2:DeleteNetworkInterface on wildcard resources because the API authorizes deletion against arn:aws:ec2:region:account:*/*.
-            id: CKV_AWS_111
+  CodeBuildProjectLogGroup8E24F361:
+    DeletionPolicy: Delete
     Properties:
-      PolicyDocument:
-        Statement:
-          - Action:
-              - ec2:CreateNetworkInterface
-            Effect: Allow
-            Resource:
-              - Fn::Join:
-                  - ""
-                  - - "arn:"
-                    - Ref: AWS::Partition
-                    - ":ec2:"
-                    - Ref: AWS::Region
-                    - ":"
-                    - Ref: AWS::AccountId
-                    - :subnet/
-                    - Ref: VpcPrivateSubnet1Subnet67A4DBCB
-              - Fn::Join:
-                  - ""
-                  - - "arn:"
-                    - Ref: AWS::Partition
-                    - ":ec2:"
-                    - Ref: AWS::Region
-                    - ":"
-                    - Ref: AWS::AccountId
-                    - :subnet/
-                    - Ref: VpcPrivateSubnet2SubnetC8EB537D
-              - Fn::Join:
-                  - ""
-                  - - "arn:"
-                    - Ref: AWS::Partition
-                    - ":ec2:"
-                    - Ref: AWS::Region
-                    - ":"
-                    - Ref: AWS::AccountId
-                    - :security-group/
-                    - Fn::GetAtt:
-                        - CodeBuildProjectSecurityGroup7CE557B3
-                        - GroupId
-              - Fn::Join:
-                  - ""
-                  - - "arn:"
-                    - Ref: AWS::Partition
-                    - ":ec2:"
-                    - Ref: AWS::Region
-                    - ":"
-                    - Ref: AWS::AccountId
-                    - :network-interface/*
-          - Action:
-              - ec2:CreateNetworkInterfacePermission
-            Condition:
-              ArnEquals:
-                ec2:Subnet:
-                  - Fn::Join:
-                      - ""
-                      - - "arn:"
-                        - Ref: AWS::Partition
-                        - ":ec2:"
-                        - Ref: AWS::Region
-                        - ":"
-                        - Ref: AWS::AccountId
-                        - :subnet/
-                        - Ref: VpcPrivateSubnet1Subnet67A4DBCB
-                  - Fn::Join:
-                      - ""
-                      - - "arn:"
-                        - Ref: AWS::Partition
-                        - ":ec2:"
-                        - Ref: AWS::Region
-                        - ":"
-                        - Ref: AWS::AccountId
-                        - :subnet/
-                        - Ref: VpcPrivateSubnet2SubnetC8EB537D
-              StringEquals:
-                ec2:AuthorizedService: codebuild.amazonaws.com
-            Effect: Allow
-            Resource:
-              Fn::Join:
-                - ""
-                - - "arn:"
-                  - Ref: AWS::Partition
-                  - ":ec2:"
-                  - Ref: AWS::Region
-                  - ":"
-                  - Ref: AWS::AccountId
-                  - :network-interface/*
-          - Action:
-              - ec2:DeleteNetworkInterface
-            Effect: Allow
-            Resource: "*"
-          - Action:
-              - ec2:DescribeDhcpOptions
-              - ec2:DescribeNetworkInterfaces
-              - ec2:DescribeSecurityGroups
-              - ec2:DescribeSubnets
-              - ec2:DescribeVpcs
-            Effect: Allow
-            Resource: "*"
-        Version: "2012-10-17"
-      PolicyName: CodeBuildProjectPolicyDocument567377F5
-      Roles:
-        - Ref: CodeBuildRoleE9A44575
-    Type: AWS::IAM::Policy
-  CodeBuildProjectSecurityGroup7CE557B3:
-    Properties:
-      GroupDescription: Automatic generated security group for CodeBuild WorkshopStackCodeBuildProjectD1046FA9
-      SecurityGroupEgress:
-        - CidrIp: 0.0.0.0/0
-          Description: Allow all outbound traffic by default
-          IpProtocol: "-1"
+      RetentionInDays: 7
       Tags:
         - Key: WorkshopDeploymentId
           Value:
@@ -828,9 +684,8 @@ Resources:
           Value: java-ai-agents
         - Key: WorkshopOwner
           Value: cloudformation
-      VpcId:
-        Ref: VpcC3027511
-    Type: AWS::EC2::SecurityGroup
+    Type: AWS::Logs::LogGroup
+    UpdateReplacePolicy: Delete
   CodeBuildReportLambdaFunctionA3C396F7:
     DependsOn:
       - CodeBuildLambdaRoleDefaultPolicyFB35F0AF
@@ -838,6 +693,9 @@ Resources:
     Properties:
       Code:
         ZipFile: |
+          # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+          # SPDX-License-Identifier: MIT-0
+
           import json
           import os
           import urllib.request
@@ -946,11 +804,14 @@ Resources:
             Ref: CodeBuildPendingBuilds19869454
       FunctionName: workshop-setup-report
       Handler: index.lambda_handler
+      LoggingConfig:
+        LogGroup:
+          Ref: CodeBuildReportLambdaLogGroup7EC4A659
       Role:
         Fn::GetAtt:
           - CodeBuildLambdaRole655C06B4
           - Arn
-      Runtime: python3.13
+      Runtime: python3.15
       Tags:
         - Key: WorkshopDeploymentId
           Value:
@@ -961,6 +822,20 @@ Resources:
           Value: cloudformation
       Timeout: 120
     Type: AWS::Lambda::Function
+  CodeBuildReportLambdaLogGroup7EC4A659:
+    DeletionPolicy: Delete
+    Properties:
+      RetentionInDays: 7
+      Tags:
+        - Key: WorkshopDeploymentId
+          Value:
+            Ref: AWS::StackId
+        - Key: WorkshopId
+          Value: java-ai-agents
+        - Key: WorkshopOwner
+          Value: cloudformation
+    Type: AWS::Logs::LogGroup
+    UpdateReplacePolicy: Delete
   CodeBuildRoleDefaultPolicy196BAF24:
     Properties:
       PolicyDocument:
@@ -975,42 +850,14 @@ Resources:
                   - runtime-identity.bedrock-agentcore.amazonaws.com
             Effect: Allow
             Resource: arn:aws:iam::*:role/aws-service-role/*
-          - Action: ec2:CreateNetworkInterfacePermission
-            Condition:
-              StringEquals:
-                ec2:AuthorizedService: codebuild.amazonaws.com
-                ec2:Subnet:
-                  - Fn::Join:
-                      - ""
-                      - - "arn:"
-                        - Ref: AWS::Partition
-                        - ":ec2:"
-                        - Ref: AWS::Region
-                        - ":"
-                        - Ref: AWS::AccountId
-                        - :subnet/
-                        - Ref: VpcPrivateSubnet1Subnet67A4DBCB
-                  - Fn::Join:
-                      - ""
-                      - - "arn:"
-                        - Ref: AWS::Partition
-                        - ":ec2:"
-                        - Ref: AWS::Region
-                        - ":"
-                        - Ref: AWS::AccountId
-                        - :subnet/
-                        - Ref: VpcPrivateSubnet2SubnetC8EB537D
+          - Action:
+              - logs:CreateLogStream
+              - logs:PutLogEvents
             Effect: Allow
             Resource:
-              Fn::Join:
-                - ""
-                - - "arn:"
-                  - Ref: AWS::Partition
-                  - ":ec2:"
-                  - Ref: AWS::Region
-                  - ":"
-                  - Ref: AWS::AccountId
-                  - :network-interface/*
+              Fn::GetAtt:
+                - CodeBuildProjectLogGroup8E24F361
+                - Arn
           - Action:
               - logs:CreateLogGroup
               - logs:CreateLogStream
@@ -1087,6 +934,9 @@ Resources:
     Properties:
       Code:
         ZipFile: |
+          # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+          # SPDX-License-Identifier: MIT-0
+
           import json
           import os
           import time
@@ -1160,11 +1010,14 @@ Resources:
             Ref: CodeBuildPendingBuilds19869454
       FunctionName: workshop-setup-start
       Handler: index.lambda_handler
+      LoggingConfig:
+        LogGroup:
+          Ref: CodeBuildStartLambdaLogGroup8C94F258
       Role:
         Fn::GetAtt:
           - CodeBuildLambdaRole655C06B4
           - Arn
-      Runtime: python3.13
+      Runtime: python3.15
       Tags:
         - Key: WorkshopDeploymentId
           Value:
@@ -1175,6 +1028,20 @@ Resources:
           Value: cloudformation
       Timeout: 120
     Type: AWS::Lambda::Function
+  CodeBuildStartLambdaLogGroup8C94F258:
+    DeletionPolicy: Delete
+    Properties:
+      RetentionInDays: 7
+      Tags:
+        - Key: WorkshopDeploymentId
+          Value:
+            Ref: AWS::StackId
+        - Key: WorkshopId
+          Value: java-ai-agents
+        - Key: WorkshopOwner
+          Value: cloudformation
+    Type: AWS::Logs::LogGroup
+    UpdateReplacePolicy: Delete
   EcrRegistryTemplateD54113AB:
     Properties:
       AppliedFor:
@@ -1334,6 +1201,20 @@ Resources:
             Sid: AgentCoreManagedCodeInterpreter
         Version: "2012-10-17"
     Type: AWS::IAM::ManagedPolicy
+  IdeBootstrapLogGroupE41C8C91:
+    DeletionPolicy: Delete
+    Properties:
+      RetentionInDays: 7
+      Tags:
+        - Key: WorkshopDeploymentId
+          Value:
+            Ref: AWS::StackId
+        - Key: WorkshopId
+          Value: java-ai-agents
+        - Key: WorkshopOwner
+          Value: cloudformation
+    Type: AWS::Logs::LogGroup
+    UpdateReplacePolicy: Delete
   IdeDistribution042A6660:
     DeletionPolicy: Delete
     DependsOn:
@@ -1353,7 +1234,7 @@ Resources:
           Compress: true
           OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3
           TargetOriginId: WorkshopStackIdeDistributionOrigin10FECA386
-          ViewerProtocolPolicy: allow-all
+          ViewerProtocolPolicy: redirect-to-https
         Enabled: true
         HttpVersion: http2
         IPV6Enabled: true
@@ -1398,7 +1279,14 @@ Resources:
                           - Fn::GetAtt:
                               - IdeElasticIP3327A0B5
                               - PublicIp
-                  - .compute-1.amazonaws.com
+                  - "."
+                  - Fn::If:
+                      - IdeIsUsEast1C8D91B94
+                      - compute-1.amazonaws.com
+                      - Fn::Join:
+                          - ""
+                          - - Ref: AWS::Region
+                            - .compute.amazonaws.com
             Id: WorkshopStackIdeDistributionOrigin10FECA386
       Tags:
         - Key: WorkshopDeploymentId
@@ -1448,6 +1336,8 @@ Resources:
             - - |-
                 #!/bin/bash
                 #!/bin/bash
+                # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+                # SPDX-License-Identifier: MIT-0
                 set -e
 
                 # Minimal EC2 UserData script - downloads and runs full bootstrap
@@ -1470,19 +1360,34 @@ Resources:
               - |-
                 "
                 export ARCH="aarch64"
-                export IDE_TYPE="code-editor"
+                export IDE_TYPE="code-server"
                 export WAIT_CONDITION_HANDLE_URL="
               - Ref: IdeWaitConditionHandleE8345861
               - |-
                 "
                 export PREFIX="workshop"
 
-                # Setup logging - use PREFIX for log group name
-                LOG_GROUP_NAME="workshop-ide-bootstrap-$(date +%Y%m%d-%H%M%S)"
+                # Setup logging into the stack's bootstrap log group (Ide.java), deleted with the stack
+                LOG_GROUP_NAME="
+              - Ref: IdeBootstrapLogGroupE41C8C91
+              - |-
+                "
                 echo "Bootstrap logs will be written to CloudWatch log group: $LOG_GROUP_NAME"
 
+                # dnf_install <packages...>: dnf install with 5 attempts, the wait doubling from 5 s
+                # (the same schedule as infra/scripts/lib/retry.sh, which is not cloned yet)
+                dnf_install() {
+                    local delay=5
+                    for attempt in 1 2 3 4 5; do
+                        dnf install -y "$@" && return 0
+                        echo "dnf install $* failed on attempt $attempt of 5"
+                        [ "$attempt" -lt 5 ] && sleep "$delay" && delay=$((delay * 2))
+                    done
+                    return 1
+                }
+
                 # Install CloudWatch agent for logging
-                dnf install -y amazon-cloudwatch-agent
+                dnf_install amazon-cloudwatch-agent
 
                 # Create CloudWatch agent configuration
                 cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json << EOF
@@ -1522,7 +1427,7 @@ Resources:
 
                 # Install git (required for cloning repository)
                 echo "Installing git..."
-                dnf install -y git
+                dnf_install git
 
                 # Clone repository to ec2-user home directory
                 clone_repository() {
@@ -1619,6 +1524,9 @@ Resources:
     Properties:
       Code:
         ZipFile: |-
+          # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+          # SPDX-License-Identifier: MIT-0
+
           import boto3
           import traceback
           import cfnresponse
@@ -1750,11 +1658,14 @@ Resources:
               cfnresponse.send(event, context, status, responseData, physical_id)
       FunctionName: workshop-ide-launcher
       Handler: index.lambda_handler
+      LoggingConfig:
+        LogGroup:
+          Ref: IdeInstanceLauncherLogGroup5E716EFF
       Role:
         Fn::GetAtt:
           - IdeLambdaRole82392143
           - Arn
-      Runtime: python3.13
+      Runtime: python3.15
       Tags:
         - Key: WorkshopDeploymentId
           Value:
@@ -1765,6 +1676,20 @@ Resources:
           Value: cloudformation
       Timeout: 300
     Type: AWS::Lambda::Function
+  IdeInstanceLauncherLogGroup5E716EFF:
+    DeletionPolicy: Delete
+    Properties:
+      RetentionInDays: 7
+      Tags:
+        - Key: WorkshopDeploymentId
+          Value:
+            Ref: AWS::StackId
+        - Key: WorkshopId
+          Value: java-ai-agents
+        - Key: WorkshopOwner
+          Value: cloudformation
+    Type: AWS::Logs::LogGroup
+    UpdateReplacePolicy: Delete
   IdeInstanceProfile61B92038:
     Properties:
       InstanceProfileName: workshop-ide-instance-profile
@@ -1890,6 +1815,9 @@ Resources:
     Properties:
       Code:
         ZipFile: |-
+          # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+          # SPDX-License-Identifier: MIT-0
+
           import boto3
           import json
           import traceback
@@ -1936,11 +1864,14 @@ Resources:
               cfnresponse.send(event, context, status, responseData, physical_id)
       FunctionName: workshop-ide-password
       Handler: index.lambda_handler
+      LoggingConfig:
+        LogGroup:
+          Ref: IdePasswordFunctionLogGroup75ECD53B
       Role:
         Fn::GetAtt:
           - IdePasswordFunctionServiceRole971421B6
           - Arn
-      Runtime: python3.13
+      Runtime: python3.15
       Tags:
         - Key: WorkshopDeploymentId
           Value:
@@ -1951,6 +1882,20 @@ Resources:
           Value: cloudformation
       Timeout: 180
     Type: AWS::Lambda::Function
+  IdePasswordFunctionLogGroup75ECD53B:
+    DeletionPolicy: Delete
+    Properties:
+      RetentionInDays: 7
+      Tags:
+        - Key: WorkshopDeploymentId
+          Value:
+            Ref: AWS::StackId
+        - Key: WorkshopId
+          Value: java-ai-agents
+        - Key: WorkshopOwner
+          Value: cloudformation
+    Type: AWS::Logs::LogGroup
+    UpdateReplacePolicy: Delete
   IdePasswordFunctionServiceRole971421B6:
     Properties:
       AssumeRolePolicyDocument:
@@ -2057,6 +2002,9 @@ Resources:
     Properties:
       Code:
         ZipFile: |-
+          # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+          # SPDX-License-Identifier: MIT-0
+
           from __future__ import print_function
           import boto3
           import traceback
@@ -2094,11 +2042,14 @@ Resources:
                       cfnresponse.send(event, context, status, responseData, 'CustomResourcePhysicalID')
       FunctionName: workshop-ide-prefixlist
       Handler: index.lambda_handler
+      LoggingConfig:
+        LogGroup:
+          Ref: IdePrefixListLookupLogGroup8650FFBA
       Role:
         Fn::GetAtt:
           - IdeLambdaRole82392143
           - Arn
-      Runtime: python3.13
+      Runtime: python3.15
       Tags:
         - Key: WorkshopDeploymentId
           Value:
@@ -2109,6 +2060,20 @@ Resources:
           Value: cloudformation
       Timeout: 180
     Type: AWS::Lambda::Function
+  IdePrefixListLookupLogGroup8650FFBA:
+    DeletionPolicy: Delete
+    Properties:
+      RetentionInDays: 7
+      Tags:
+        - Key: WorkshopDeploymentId
+          Value:
+            Ref: AWS::StackId
+        - Key: WorkshopId
+          Value: java-ai-agents
+        - Key: WorkshopOwner
+          Value: cloudformation
+    Type: AWS::Logs::LogGroup
+    UpdateReplacePolicy: Delete
   IdePrefixListResourceD2EAC007:
     DeletionPolicy: Delete
     Properties:
@@ -2370,6 +2335,8 @@ Resources:
                   - prod-jhuafngbly644
                   - prod-5ukwuglpt66kg
                   - prod-ffvjxvh4ltq64
+                  - prod-if5d653ow7ehg
+                  - prod-4ezhkeia6k2cs
               "Null":
                 aws-marketplace:ProductId: "false"
             Effect: Allow
@@ -2401,6 +2368,7 @@ Resources:
             Resource:
               - arn:aws:bedrock:*::foundation-model/*
               - arn:aws:ec2:*::image/*
+              - arn:aws:ssm:*::document/*
               - Fn::Join:
                   - ""
                   - - "arn:aws:acm:*:"
@@ -2490,6 +2458,11 @@ Resources:
                   - ""
                   - - "arn:aws:events:*:"
                     - Ref: AWS::AccountId
+                    - :event-bus/*
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:events:*:"
+                    - Ref: AWS::AccountId
                     - :rule/*
               - Fn::Join:
                   - ""
@@ -2530,7 +2503,22 @@ Resources:
                   - ""
                   - - "arn:aws:ssm:*:"
                     - Ref: AWS::AccountId
+                    - :document/*
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:ssm:*:"
+                    - Ref: AWS::AccountId
+                    - :managed-instance/*
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:ssm:*:"
+                    - Ref: AWS::AccountId
                     - :parameter/workshop-*
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:ssm:*:"
+                    - Ref: AWS::AccountId
+                    - :session/*
           - Action:
               - aws-marketplace:Unsubscribe
               - aws-marketplace:ViewSubscriptions
@@ -2542,6 +2530,8 @@ Resources:
                   - prod-jhuafngbly644
                   - prod-5ukwuglpt66kg
                   - prod-ffvjxvh4ltq64
+                  - prod-if5d653ow7ehg
+                  - prod-4ezhkeia6k2cs
             Effect: Allow
             Resource: "*"
           - Action:
@@ -2687,7 +2677,7 @@ Resources:
       Count: 1
       Handle:
         Ref: IdeWaitConditionHandleE8345861
-      Timeout: "1800"
+      Timeout: "2700"
     Type: AWS::CloudFormation::WaitCondition
   IdeWaitConditionHandleE8345861:
     Type: AWS::CloudFormation::WaitConditionHandle
@@ -3194,7 +3184,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20260825212401"
+            - "-20261212202755"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -3278,7 +3268,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20260825212401"
+            - "-20261212202755"
       LoggingConfiguration:
         DestinationBucketName:
           Ref: WorkshopBucketAccessLogs476BAB88
