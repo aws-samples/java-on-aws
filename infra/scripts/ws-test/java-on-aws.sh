@@ -26,7 +26,7 @@ ws_skip_block 2 'Inside the Java code' 'UnicornService - business logic with Sco
 
 ws_skip_block 3 'Inside the Java code' 'UnicornPublisher - async event publishing to Amazon EventBridge:' 106 117 'java' '' 'copy action disabled'
 
-ws_skip_block 4 'Inside the Java code' 'UnicornRepository - Spring Data repository for database persistence:' 123 127 'java' '' 'copy action disabled'
+ws_skip_block 4 'Inside the Java code' 'UnicornRepository - Spring Data repository for database persistence:' 123 126 'java' '' 'copy action disabled'
 
 ws_end_page
 
