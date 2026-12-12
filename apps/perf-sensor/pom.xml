@@ -23,7 +23,7 @@
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <spring-ai.version>2.0.1</spring-ai.version>
-        <kubernetes-client.version>27.0.0</kubernetes-client.version>
+        <kubernetes-client.version>28.0.0</kubernetes-client.version>
     </properties>
 
     <dependencyManagement>
