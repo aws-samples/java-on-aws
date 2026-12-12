@@ -33,8 +33,9 @@ JAVA_VERSION="25"
 NVM_VERSION="0.40.3"
 NODE_VERSION="20"
 MAVEN_VERSION="3.9.11"
-KUBECTL_VERSION="1.34.2"
-HELM_VERSION="3.19.3"
+KUBECTL_VERSION="1.37.3"
+KUBECTL_BUILD_DATE="2026-12-04"  # date folder of the EKS kubectl build in the amazon-eks bucket
+HELM_VERSION="4.3.3"
 EKS_NODE_VIEWER_VERSION="0.7.4"
 SOCI_VERSION="0.12.0"
 YQ_VERSION="4.49.2"
@@ -114,7 +115,7 @@ download_e1s() {
 
 install_kubernetes_tools() {
     log_info "Installing kubectl ${KUBECTL_VERSION} for ${ARCH_K8S}..."
-    download_and_verify "https://s3.us-west-2.amazonaws.com/amazon-eks/${KUBECTL_VERSION}/2025-11-13/bin/linux/${ARCH_K8S}/kubectl" "kubectl" "kubectl ${KUBECTL_VERSION}"
+    download_and_verify "https://s3.us-west-2.amazonaws.com/amazon-eks/${KUBECTL_VERSION}/${KUBECTL_BUILD_DATE}/bin/linux/${ARCH_K8S}/kubectl" "kubectl" "kubectl ${KUBECTL_VERSION}"
     chmod +x ./kubectl
     mkdir -p $HOME/bin && cp ./kubectl $HOME/bin/kubectl && export PATH=$PATH:$HOME/bin
     echo "export PATH=\$PATH:\$HOME/bin" | sudo tee -a /etc/profile.d/workshop.sh >/dev/null
@@ -122,7 +123,7 @@ install_kubernetes_tools() {
 
     log_info "Installing Helm ${HELM_VERSION}..."
     retry_critical "Helm ${HELM_VERSION}" \
-        "curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 && chmod 700 get_helm.sh && ./get_helm.sh --version v${HELM_VERSION}"
+        "curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4 && chmod 700 get_helm.sh && ./get_helm.sh --version v${HELM_VERSION}"
     helm completion bash >> ~/.bash_completion
 
     log_info "Installing eks-node-viewer ${EKS_NODE_VIEWER_VERSION} for ${ARCH_GENERIC}..."

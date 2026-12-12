@@ -12,6 +12,7 @@ import software.amazon.awscdk.services.eks_v2.IAccessPolicy;
 import software.amazon.awscdk.services.eks_v2.AccessPolicyNameOptions;
 import software.amazon.awscdk.services.eks_v2.AccessScopeType;
 import software.amazon.awscdk.services.eks_v2.Addon;
+import software.amazon.awscdk.services.eks_v2.CfnCluster;
 import software.amazon.awscdk.services.iam.Effect;
 import software.amazon.awscdk.services.iam.ManagedPolicy;
 import software.amazon.awscdk.services.iam.PolicyStatement;
@@ -36,7 +37,7 @@ public class Eks extends Construct {
         // Create EKS cluster with Auto Mode (default)
         Cluster.Builder clusterBuilder = Cluster.Builder.create(this, "Cluster")
             .clusterName(prefix + "-eks")
-            .version(KubernetesVersion.V1_34)
+            .version(KubernetesVersion.V1_37)
             .vpc(props.getVpc());
 
         // Add security group if provided
@@ -45,6 +46,11 @@ public class Eks extends Construct {
         }
 
         cluster = clusterBuilder.build();
+
+        // Extended support: a cluster on a version past standard support keeps running (at the
+        // extended support price) instead of being upgraded automatically
+        ((CfnCluster) cluster.getNode().getDefaultChild()).setUpgradePolicy(
+            CfnCluster.UpgradePolicyProperty.builder().supportType("EXTENDED").build());
 
         // Create CloudWatch Agent Pod Identity role (for the CloudWatch Observability add-on)
         cloudwatchAgentRole = props.isCloudWatchAgentRole() ? createCloudWatchAgentRole(prefix) : null;

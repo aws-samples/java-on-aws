@@ -587,7 +587,7 @@ Resources:
       - CodeBuildReportLambdaFunctionA3C396F7
       - CodeBuildStartLambdaFunction8349284F
     Properties:
-      ContentHash: "1795544012214"
+      ContentHash: "1797069928289"
       ProjectName:
         Ref: CodeBuildProjectA0FF5539
       ServiceToken:
@@ -1552,7 +1552,9 @@ Resources:
           Value: java-on-aws
         - Key: WorkshopOwner
           Value: cloudformation
-      Version: "1.34"
+      UpgradePolicy:
+        SupportType: EXTENDED
+      Version: "1.37"
     Type: AWS::EKS::Cluster
   EksClusterClusterSecurityGroupfromWorkshopStackThreadAnalysisSecurityGroup80EDCDE3443FFB1A901:
     Properties:
@@ -4655,7 +4657,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261124191332"
+            - "-20261212110528"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -4739,7 +4741,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261124191332"
+            - "-20261212110528"
       LoggingConfiguration:
         DestinationBucketName:
           Ref: WorkshopBucketAccessLogs476BAB88

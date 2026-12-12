@@ -535,7 +535,7 @@ Resources:
       - CodeBuildReportLambdaFunctionA3C396F7
       - CodeBuildStartLambdaFunction8349284F
     Properties:
-      ContentHash: "1795544024593"
+      ContentHash: "1797069911323"
       ProjectName:
         Ref: CodeBuildProjectA0FF5539
       ServiceToken:
@@ -698,12 +698,12 @@ Resources:
       Environment:
         ComputeType: BUILD_GENERAL1_MEDIUM
         EnvironmentVariables:
-          - Name: GIT_BRANCH
-            Type: PLAINTEXT
-            Value: main
           - Name: TEMPLATE_TYPE
             Type: PLAINTEXT
             Value: java-performance
+          - Name: GIT_BRANCH
+            Type: PLAINTEXT
+            Value: main
         Image: aws/codebuild/amazonlinux2-x86_64-standard:5.0
         ImagePullCredentialsType: CODEBUILD
         PrivilegedMode: false
@@ -1452,7 +1452,9 @@ Resources:
           Value: java-performance
         - Key: WorkshopOwner
           Value: cloudformation
-      Version: "1.34"
+      UpgradePolicy:
+        SupportType: EXTENDED
+      Version: "1.37"
     Type: AWS::EKS::Cluster
   EksClusterClusternodePoolRoleE206FBFC:
     Properties:
@@ -3676,7 +3678,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261124191344"
+            - "-20261212110511"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -3760,7 +3762,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261124191344"
+            - "-20261212110511"
       LoggingConfiguration:
         DestinationBucketName:
           Ref: WorkshopBucketAccessLogs476BAB88

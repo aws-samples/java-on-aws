@@ -159,7 +159,7 @@ WORK=$(mktemp -d)
 # health checks before the restart.
 # -----------------------------------------------------------------------------
 log_info "Binding Pyroscope ServiceAccount to pyroscope-eks-pod-role..."
-# Pre-create the SA with Helm 3 adoption metadata so `helm install pyroscope`
+# Pre-create the SA with Helm adoption metadata so `helm install pyroscope`
 # adopts it instead of erroring on missing app.kubernetes.io/managed-by.
 kubectl apply -f - <<EOF
 apiVersion: v1
