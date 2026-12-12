@@ -433,14 +433,14 @@ deploy_watcher() {
                         # Install Kube Startup CPU Boost if not present
                         if ! kubectl get crd startupcpuboosts.autoscaling.x-k8s.io &>/dev/null; then
                             log_info "Installing Kube Startup CPU Boost..."
-                            kubectl apply -f https://github.com/google/kube-startup-cpu-boost/releases/download/v0.21.7/manifests.yaml >> "${deploy_log}" 2>&1
+                            kubectl apply -f https://github.com/google/kube-startup-cpu-boost/releases/download/v0.17.1/manifests.yaml >> "${deploy_log}" 2>&1
                             # Wait for controller with longer timeout for first install
                             if ! kubectl wait --for=condition=ready pod -l control-plane=controller-manager \
                                 -n kube-startup-cpu-boost-system --timeout=180s >> "${deploy_log}" 2>&1; then
                                 log_info "CPU boost controller not ready, skipping pod-resize test"
                                 echo "${tag} | ${size_local:-N/A} | ${size_ecr:-N/A} | ${build_time:-N/A} | CONTROLLER NOT READY" >> "${RESULTS_FILE}"
                                 # Cleanup
-                                kubectl delete -f https://github.com/google/kube-startup-cpu-boost/releases/download/v0.21.7/manifests.yaml >> "${deploy_log}" 2>&1 || true
+                                kubectl delete -f https://github.com/google/kube-startup-cpu-boost/releases/download/v0.17.1/manifests.yaml >> "${deploy_log}" 2>&1 || true
                                 continue
                             fi
                         fi
@@ -501,7 +501,7 @@ BOOST_EOF
                 if [[ "$tag" == "01-multi-stage-pod-resize" ]]; then
                     log_info "Cleaning up CPU boost..."
                     kubectl delete startupcpuboost unicorn-store-spring -n unicorn-store-spring >> "${deploy_log}" 2>&1 || true
-                    kubectl delete -f https://github.com/google/kube-startup-cpu-boost/releases/download/v0.21.7/manifests.yaml >> "${deploy_log}" 2>&1 || true
+                    kubectl delete -f https://github.com/google/kube-startup-cpu-boost/releases/download/v0.17.1/manifests.yaml >> "${deploy_log}" 2>&1 || true
                 fi
 
                 echo "${tag} | ${size_local} | ${size_ecr} | ${build_time} | ${startup_time}" >> "${RESULTS_FILE}"
