@@ -17,6 +17,7 @@
   prHourlyLimit: 0,
   prConcurrentLimit: 0,
   labels: ["dependencies"],
+  gitAuthor: "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
   customDatasources: {
     "kiro-cli": {
       defaultRegistryUrlTemplate: "https://prod.download.cli.kiro.dev/stable/latest/manifest.json",

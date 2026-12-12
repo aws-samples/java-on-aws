@@ -8,6 +8,12 @@ on:
   schedule:
     - cron: "0 4 1 * *"
   workflow_dispatch:
+    inputs:
+      logLevel:
+        description: Renovate log level
+        type: choice
+        options: [info, debug]
+        default: info
 
 permissions:
   contents: write
@@ -29,4 +35,4 @@ jobs:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
           RENOVATE_ONBOARDING: "false"
           RENOVATE_REQUIRE_CONFIG: "required"
-          LOG_LEVEL: info
+          LOG_LEVEL: ${{ inputs.logLevel || 'info' }}
