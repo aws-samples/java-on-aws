@@ -1,7 +1,7 @@
 # Runs Renovate on this repository with the workflow's own token, monthly and by hand
 # ("Run workflow"). Configuration: .github/renovate.json5. Renovate opens version pull
-# requests and keeps the Dependency Dashboard issue up to date. CI on its pull requests
-# starts after a maintainer approves the run.
+# requests, then this workflow starts ci.yml on every renovate/* branch: CI that a pull
+# request from github-actions[bot] starts itself waits for a maintainer's approval.
 name: Renovate
 
 on:
@@ -20,6 +20,7 @@ permissions:
   pull-requests: write
   issues: write
   statuses: write
+  actions: write
 
 concurrency:
   group: renovate
@@ -37,3 +38,12 @@ jobs:
           RENOVATE_ONBOARDING: "false"
           RENOVATE_REQUIRE_CONFIG: "required"
           LOG_LEVEL: ${{ inputs.logLevel || 'info' }}
+      - name: Run CI on the Renovate branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for branch in $(gh api "repos/${REPO}/git/matching-refs/heads/renovate/" --jq '.[].ref | sub("^refs/heads/"; "")'); do
+            echo "ci.yml on ${branch}"
+            gh workflow run ci.yml --repo "${REPO}" --ref "${branch}"
+          done
