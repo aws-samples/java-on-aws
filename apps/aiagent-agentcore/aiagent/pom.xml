@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.0</version>
+		<version>4.2.0</version>
 		<relativePath/>
 	</parent>
 	<groupId>com.example</groupId>
@@ -96,7 +96,7 @@
 		<dependency>
 			<groupId>org.springaicommunity</groupId>
 			<artifactId>mcp-client-security</artifactId>
-			<version>0.1.13</version>
+			<version>0.1.15</version>
 		</dependency>
 		<!-- OAuth2 Client - required for MCP client OAuth -->
 		<dependency>

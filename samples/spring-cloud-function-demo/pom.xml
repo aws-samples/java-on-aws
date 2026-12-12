@@ -4,7 +4,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.0</version>
+        <version>4.2.0</version>
     </parent>
     <groupId>com.amazonaws.demo</groupId>
     <artifactId>spring-cloud-function-demo</artifactId>
@@ -15,7 +15,7 @@
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <spring-cloud-function.version>5.0.3</spring-cloud-function.version>
+        <spring-cloud-function.version>5.1.0</spring-cloud-function.version>
     </properties>
 
     <dependencies>
