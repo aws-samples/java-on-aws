@@ -11,6 +11,7 @@ echo "Parameters: GIT_BRANCH=$GIT_BRANCH, TEMPLATE_TYPE=$TEMPLATE_TYPE, PREFIX=$
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/functions.sh"
 
+# renovate: datasource=github-tags depName=aws/aws-cli
 AWS_CLI_VERSION="2.43.5"
 
 log_info "Updating system packages..."

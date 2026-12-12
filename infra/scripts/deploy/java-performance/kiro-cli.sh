@@ -23,6 +23,7 @@ set -euo pipefail
 [ -f /etc/profile.d/workshop.sh ] && source /etc/profile.d/workshop.sh
 ENV_DIR="${ENVIRONMENT_DIR:-${HOME}/environment}"
 REGION="${AWS_REGION:?AWS_REGION is not set (/etc/profile.d/workshop.sh)}"
+# renovate: datasource=pypi depName=awslabs.eks-mcp-server
 EKS_MCP_VERSION="${EKS_MCP_VERSION:-0.2.5}"   # pinned; ide/tools.sh prewarms the same version
 KIRO_AGENT="workshop"
 KIRO_MODEL="claude-sonnet-5.5"

@@ -29,6 +29,7 @@ IMAGE_FILE="${STATE_DIR}/perf-profiler.image"           # build writes, install 
 CLUSTER_NAME="${PREFIX:-workshop}-eks"                 # stamped into the sidecar as a Pyroscope label
 APP_UID="${APP_UID:-1000}"                             # UID the profiled app runs as
 PYROSCOPE_URL="${PYROSCOPE_URL:-http://pyroscope.monitoring:4040}"
+# renovate: datasource=helm depName=kyverno registryUrl=https://kyverno.github.io/kyverno/
 KYVERNO_CHART_VERSION="3.10.0"                         # Kyverno v1.20.0; MutatingPolicy v1beta1 needs >= 1.19.1
 # The reports controller can stall without an error (kyverno#17848, open; v1.20.0 has the related fix
 # #17085), so the content's enforce block restarts it after 90 s without a PolicyReport. Once a release

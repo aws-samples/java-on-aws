@@ -21,6 +21,7 @@ command -v log_info >/dev/null 2>&1 || {
 }
 LOG="${WORKSHOP_LOG_DIR:-/tmp}/metrics-server.log"
 
+# renovate: datasource=helm depName=metrics-server registryUrl=https://kubernetes-sigs.github.io/metrics-server/
 METRICS_SERVER_CHART_VERSION="${METRICS_SERVER_CHART_VERSION:-3.14.0}"   # metrics-server 0.9.0
 
 log_info "Installing metrics-server (chart ${METRICS_SERVER_CHART_VERSION})..."

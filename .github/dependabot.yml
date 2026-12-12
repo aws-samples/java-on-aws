@@ -55,6 +55,10 @@ updates:
       - "**/*"
     schedule:
       interval: "monthly"
+    ignore:
+      # Java stays on the current LTS release; a new LTS major is a separate change
+      - dependency-name: "*amazoncorretto*"
+        update-types: ["version-update:semver-major"]
     groups:
       docker-images:
         patterns:
@@ -66,6 +70,9 @@ updates:
     directory: "/infra/scripts/setup/thread-dump-lambda"
     schedule:
       interval: "monthly"
+    ignore:
+      # Updated by Renovate together with the EKS version (.github/renovate.json5)
+      - dependency-name: "kubernetes"
     groups:
       # awscli and boto3 share botocore/s3transfer; they must bump together
       # or pip resolution fails. Group them into a single PR.
