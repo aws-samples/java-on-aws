@@ -72,5 +72,5 @@ rather than a blocked rollout; check the container list after the first apply.
   the volume the sidecar falls back to the target's `/tmp` through `/proc/<pid>/root`.
 - In the java-performance and java-on-amazon-eks workshops it replaces the
   `perf-collector` DaemonSet. The java-on-aws workshop still installs perf-collector
-  (`infra/scripts/deploy/java-on-aws/6-perf-platform-eks.sh`, `infra/scripts/setup/perf-platform.sh`),
+  (`infra/scripts/setup/perf-platform.sh`),
   which runs privileged, as root and with `hostPID`.
