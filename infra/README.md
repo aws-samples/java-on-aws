@@ -51,7 +51,7 @@ infra/
 │   │       ├── cloudfront-prefix-lookup.py
 │   │       ├── thread-dump-lambda.py
 │   │       └── cfn-pre-delete-cleanup.py
-│   ├── pom.xml                       # Maven dependencies (CDK 2.233.0, Java 25)
+│   ├── pom.xml                       # Maven dependencies (aws-cdk-lib 2.278.0, Java 25)
 │   └── cdk.json                      # CDK configuration
 ├── cfn/                              # Generated CloudFormation templates
 │   ├── base-stack.yaml
@@ -257,12 +257,11 @@ Constructs follow `{ConstructName}{ResourceType}` pattern for clean CloudFormati
 
 ### EKS Configuration
 
-EKS uses the v2 developer preview construct (`software.amazon.awscdk.services.eks.v2.alpha`) with:
+EKS uses the stable EKS v2 construct (`software.amazon.awscdk.services.eks_v2` in aws-cdk-lib) with:
 - Auto Mode with `system` and `general-purpose` node pools
-- Kubernetes version 1.34
+- Kubernetes version 1.37, upgrade policy EXTENDED
 - Access Entries authentication (not ConfigMap-based)
 - IDE instance role granted cluster admin access
-- All log types enabled (api, audit, authenticator, controllerManager, scheduler)
 
 EKS Add-ons (AWS-native, no Helm charts):
 - AWS Secrets Store CSI Driver (replaces External Secrets Operator)
@@ -404,8 +403,8 @@ Environment variables created in `/etc/profile.d/workshop.sh`:
 
 | Dependency | Version | Purpose |
 |------------|---------|---------|
-| AWS CDK | 2.233.0 | Infrastructure as code |
-| EKS v2 Alpha | 2.233.0-alpha.0 | EKS L2 construct |
-| CDK Nag | 2.36.2 | Best practices validation |
+| AWS CDK (aws-cdk-lib) | 2.278.0 | Infrastructure as code |
+| EKS v2 (`eks_v2`, stable, part of aws-cdk-lib) | 2.278.0 | EKS L2 construct |
+| CDK Nag | 3.1.0 | Best practices validation |
 | Java | 25 | CDK compilation |
-| jqwik | 1.9.2 | Property-based testing |
+| JUnit Jupiter | 6.1.3 | Unit tests |

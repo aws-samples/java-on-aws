@@ -2,6 +2,13 @@
 set -e
 
 CODEEDITOR_CLOUDFRONT_BASE_URL="https://code-editor.amazonaws.com/content/code-editor-server/dist"
+# Version, archive name and SHA-256 per architecture, from the dist/manifest-latest-linux-<arch>.json
+# files of that release (managed by Renovate)
+CODE_EDITOR_VERSION="v1.108.2"
+CODE_EDITOR_DIST_X64="code-editor-server-v1.108.2-1796131333.453531754-linux-x64.tar.gz"
+CODE_EDITOR_SHA256_X64="05876c189340eada7b5370aca5cf4fdbd008d743f9ab1280222467bdd8569729"
+CODE_EDITOR_DIST_ARM64="code-editor-server-v1.108.2-1796131757.675551788-linux-arm64.tar.gz"
+CODE_EDITOR_SHA256_ARM64="158aaeb271ff263501964e90c08368ce60c0888f4202a19f4a02488da633d2ba"
 CODE_EDITOR_USER="ec2-user"
 CODE_EDITOR_PORT="8889"
 
@@ -15,12 +22,13 @@ install_code_editor() {
     local ARCH=$([ "$(uname -m)" = "aarch64" ] && echo "arm64" || echo "x64")
     log_info "Detected architecture: $ARCH"
 
-    log_info "Downloading AWS Code Editor manifest..."
-    MANIFEST_CONTENT=$(curl -L --silent "$CODEEDITOR_CLOUDFRONT_BASE_URL/manifest-latest-linux-$ARCH.json")
-
-    CODE_EDITOR_VERSION=$(echo "$MANIFEST_CONTENT" | jq -r ".codeEditorVersion")
-    CODE_EDITOR_DISTRIBUTION_VERSION=$(echo "$MANIFEST_CONTENT" | jq -r ".distributionVersion")
-    CODE_EDITOR_CHECKSUM=$(echo "$MANIFEST_CONTENT" | jq -r ".sha256checkSum")
+    if [ "$ARCH" = "arm64" ]; then
+        CODE_EDITOR_DISTRIBUTION_VERSION="$CODE_EDITOR_DIST_ARM64"
+        CODE_EDITOR_CHECKSUM="$CODE_EDITOR_SHA256_ARM64"
+    else
+        CODE_EDITOR_DISTRIBUTION_VERSION="$CODE_EDITOR_DIST_X64"
+        CODE_EDITOR_CHECKSUM="$CODE_EDITOR_SHA256_X64"
+    fi
 
     log_info "Code Editor version: $CODE_EDITOR_VERSION"
 
@@ -29,7 +37,7 @@ install_code_editor() {
 
     log_info "Downloading AWS Code Editor..."
     retry_critical "AWS Code Editor download" \
-        "curl -L '$CODEEDITOR_CLOUDFRONT_BASE_URL/$CODE_EDITOR_VERSION/$CODE_EDITOR_DISTRIBUTION_VERSION' -o /tmp/code-editor-server.tar.gz"
+        "curl -fsSL '$CODEEDITOR_CLOUDFRONT_BASE_URL/$CODE_EDITOR_VERSION/$CODE_EDITOR_DISTRIBUTION_VERSION' -o /tmp/code-editor-server.tar.gz"
 
     log_info "Verifying checksum..."
     DOWNLOAD_CHECKSUM=$(sha256sum /tmp/code-editor-server.tar.gz | cut -d ' ' -f 1)

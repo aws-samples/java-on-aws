@@ -164,7 +164,7 @@ public class ThreadAnalysis extends Construct {
 
         this.threadDumpLambda = Function.Builder.create(this, "Lambda")
             .functionName(prefix + "-thread-dump-lambda")
-            .runtime(Runtime.PYTHON_3_13)
+            .runtime(Runtime.PYTHON_3_15)
             .handler("index.lambda_handler")
             .code(Code.fromInline(loadFile("/lambda/thread-dump-lambda.py")))
             .role(lambdaRole)
@@ -197,7 +197,7 @@ public class ThreadAnalysis extends Construct {
         // Authenticate the existing Grafana Basic-auth webhook before invoking analysis
         Function authorizerFunction = Function.Builder.create(this, "AuthorizerLambda")
             .functionName(prefix + "-thread-analysis-authorizer")
-            .runtime(Runtime.PYTHON_3_13)
+            .runtime(Runtime.PYTHON_3_15)
             .handler("index.lambda_handler")
             .code(Code.fromInline(loadFile("/lambda/thread-analysis-authorizer.py")))
             .timeout(Duration.seconds(10))

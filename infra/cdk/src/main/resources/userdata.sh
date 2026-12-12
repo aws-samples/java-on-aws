@@ -22,8 +22,20 @@ export PREFIX="${PREFIX}"
 LOG_GROUP_NAME="${LOG_GROUP_NAME}"
 echo "Bootstrap logs will be written to CloudWatch log group: $LOG_GROUP_NAME"
 
+# dnf_install <packages...>: dnf install with 5 attempts, the wait doubling from 5 s
+# (the same schedule as infra/scripts/lib/retry.sh, which is not cloned yet)
+dnf_install() {
+    local delay=5
+    for attempt in 1 2 3 4 5; do
+        dnf install -y "$@" && return 0
+        echo "dnf install $* failed on attempt $attempt of 5"
+        [ "$attempt" -lt 5 ] && sleep "$delay" && delay=$((delay * 2))
+    done
+    return 1
+}
+
 # Install CloudWatch agent for logging
-dnf install -y amazon-cloudwatch-agent
+dnf_install amazon-cloudwatch-agent
 
 # Create CloudWatch agent configuration
 cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json << EOF
@@ -60,7 +72,7 @@ trap 'echo "UserData failed at line $LINENO"; /opt/aws/bin/cfn-signal -e 1 "${WA
 
 # Install git (required for cloning repository)
 echo "Installing git..."
-dnf install -y git
+dnf_install git
 
 # Clone repository to ec2-user home directory
 clone_repository() {

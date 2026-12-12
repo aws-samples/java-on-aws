@@ -11,30 +11,38 @@ log_info() {
 
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/retry.sh"
 
-# clone <url> <dir>: shallow clone from GitHub, retried; each attempt starts from an empty dir
+# Versions (managed by Renovate); oh-my-zsh has no releases, so it is pinned to a commit
+OH_MY_ZSH_COMMIT="8e3f188f0163b652e8c899bc47aae5ba66cfce45"
+POWERLEVEL10K_VERSION="v1.21.0"
+ZSH_AUTOSUGGESTIONS_VERSION="v0.7.1"
+ZSH_SYNTAX_HIGHLIGHTING_VERSION="0.8.0"
+FZF_VERSION="v0.75.0"
+
+# clone <url> <ref> <dir>: shallow clone of a tag or commit from GitHub, retried; each
+# attempt starts from an empty dir
 clone() {
-    retry_command 5 5 FAIL "git clone $1" "rm -rf '$2' && git clone --depth=1 -q '$1' '$2'"
+    retry_command 5 5 FAIL "git clone $1 $2" \
+        "rm -rf '$3' && git init -q '$3' && (cd '$3' && git fetch -q --depth=1 '$1' '$2' && git checkout -q FETCH_HEAD)"
 }
 
 log_info "Installing zsh and dependencies..."
-sudo dnf install -y -q zsh util-linux-user >/dev/null
+retry_command 5 5 FAIL "zsh" "sudo dnf install -y -q zsh util-linux-user >/dev/null"
 
 log_info "Setting zsh as default shell..."
 sudo chsh -s /bin/zsh ec2-user
 
-log_info "Installing oh-my-zsh..."
-retry_command 5 5 FAIL "oh-my-zsh" \
-    "rm -rf ~/.oh-my-zsh && curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh -o /tmp/ohmyzsh-install.sh && sh /tmp/ohmyzsh-install.sh --unattended"
+log_info "Installing oh-my-zsh ${OH_MY_ZSH_COMMIT}..."
+clone https://github.com/ohmyzsh/ohmyzsh.git "${OH_MY_ZSH_COMMIT}" ~/.oh-my-zsh
 
-log_info "Installing Powerlevel10k theme..."
-clone https://github.com/romkatv/powerlevel10k.git ~/.oh-my-zsh/custom/themes/powerlevel10k
+log_info "Installing Powerlevel10k theme ${POWERLEVEL10K_VERSION}..."
+clone https://github.com/romkatv/powerlevel10k.git "${POWERLEVEL10K_VERSION}" ~/.oh-my-zsh/custom/themes/powerlevel10k
 
 log_info "Installing zsh plugins..."
-clone https://github.com/zsh-users/zsh-autosuggestions ~/.oh-my-zsh/custom/plugins/zsh-autosuggestions
-clone https://github.com/zsh-users/zsh-syntax-highlighting ~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting
+clone https://github.com/zsh-users/zsh-autosuggestions "${ZSH_AUTOSUGGESTIONS_VERSION}" ~/.oh-my-zsh/custom/plugins/zsh-autosuggestions
+clone https://github.com/zsh-users/zsh-syntax-highlighting "${ZSH_SYNTAX_HIGHLIGHTING_VERSION}" ~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting
 
-log_info "Installing fzf..."
-clone https://github.com/junegunn/fzf.git ~/.fzf
+log_info "Installing fzf ${FZF_VERSION}..."
+clone https://github.com/junegunn/fzf.git "${FZF_VERSION}" ~/.fzf
 retry_command 5 5 LOG "fzf binary" "~/.fzf/install --all --no-bash --no-fish >/dev/null" \
     || echo "⚠  fzf not installed (the terminal works without it)"
 

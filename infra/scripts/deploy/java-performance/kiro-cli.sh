@@ -23,7 +23,7 @@ set -euo pipefail
 [ -f /etc/profile.d/workshop.sh ] && source /etc/profile.d/workshop.sh
 ENV_DIR="${ENVIRONMENT_DIR:-${HOME}/environment}"
 REGION="${AWS_REGION:?AWS_REGION is not set (/etc/profile.d/workshop.sh)}"
-EKS_MCP_VERSION="${EKS_MCP_VERSION:-0.2.1}"   # pinned; ide/tools.sh prewarms the same version
+EKS_MCP_VERSION="${EKS_MCP_VERSION:-0.2.5}"   # pinned; ide/tools.sh prewarms the same version
 KIRO_AGENT="workshop"
 KIRO_MODEL="claude-sonnet-5.5"
 KIRO_EFFORT="medium"

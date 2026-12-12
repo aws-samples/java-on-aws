@@ -1,15 +1,13 @@
 package sample.com;
 
 import io.github.cdklabs.cdknag.AwsSolutionsChecks;
-import io.github.cdklabs.cdknag.NagPackSuppression;
-import io.github.cdklabs.cdknag.NagSuppressions;
-import io.github.cdklabs.cdknag.RegexAppliesTo;
+import software.amazon.awscdk.Acknowledgment;
 import software.amazon.awscdk.App;
 import software.amazon.awscdk.AppProps;
-import software.amazon.awscdk.Aspects;
 import software.amazon.awscdk.StackProps;
 import software.amazon.awscdk.DefaultStackSynthesizer;
 import software.amazon.awscdk.DefaultStackSynthesizerProps;
+import software.amazon.awscdk.Validations;
 
 import java.util.List;
 
@@ -25,82 +23,77 @@ public class WorkshopApp {
                 .build()))
             .build());
 
-        // Add CDK-NAG checks: https://github.com/cdklabs/cdk-nag
-        Aspects.of(app).add(new AwsSolutionsChecks());
+        // Add CDK-NAG checks as a CDK policy validation plugin: https://github.com/cdklabs/cdk-nag
+        Validations.of(app).addPlugins(new AwsSolutionsChecks(app));
 
-        // Workshop environment suppressions - these are acceptable for ephemeral workshop environments
-        var suppressions = List.of(
+        // Workshop environment acknowledgments - these are acceptable for ephemeral workshop environments
+        var acknowledgments = List.of(
             // API Gateway
-            new NagPackSuppression.Builder().id("AwsSolutions-APIG1").reason("API Gateway access logging not needed for workshop").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-APIG2").reason("API Gateway request validation not needed for workshop").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-APIG3").reason("Workshop API Gateways do not need AWS WAF").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-APIG4").reason("Workshop environment does not require API Gateway authorization").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-APIG6").reason("API Gateway access logging not needed for workshop").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-COG4").reason("Workshop environment does not require Cognito User Pool authorization").build(),
+            ack("AwsSolutions-APIG1", "API Gateway access logging not needed for workshop"),
+            ack("AwsSolutions-APIG2", "API Gateway request validation not needed for workshop"),
+            ack("AwsSolutions-APIG3", "Workshop API Gateways do not need AWS WAF"),
+            ack("AwsSolutions-APIG4", "Workshop environment does not require API Gateway authorization"),
+            ack("AwsSolutions-APIG6", "API Gateway access logging not needed for workshop"),
+            ack("AwsSolutions-COG4", "Workshop environment does not require Cognito User Pool authorization"),
 
-            // IAM - broad IAM is intentional for the ephemeral workshop. Regex
-            // appliesTo suppresses every IAM4 (managed policy) and IAM5 (wildcard)
-            // finding, so it stays robust across all template types and generated
-            // resource names.
-            new NagPackSuppression.Builder().id("AwsSolutions-IAM4")
-                .appliesTo(List.of(RegexAppliesTo.builder().regex("/^Policy::.*$/g").build()))
-                .reason("AWS managed policies are acceptable for the ephemeral workshop environment").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-IAM5")
-                .appliesTo(List.of(RegexAppliesTo.builder().regex("/^(Action|Resource)::.*$/g").build()))
-                .reason("Wildcard permissions are acceptable for the ephemeral workshop environment").build(),
+            // IAM - the base rule id acknowledges every finding of the rule:
+            // IAM4 (Policy::<managed policy>) and IAM5 (Action::<action>, Resource::<resource>)
+            ack("AwsSolutions-IAM4", "AWS managed policies are acceptable for the ephemeral workshop environment"),
+            ack("AwsSolutions-IAM5", "Wildcard permissions are acceptable for the ephemeral workshop environment"),
 
             // RDS
-            new NagPackSuppression.Builder().id("AwsSolutions-RDS2").reason("Workshop non-sensitive test database does not need encryption at rest").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-RDS3").reason("Workshop environment does not need Multi-AZ to reduce cost").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-RDS6").reason("Workshop environment uses user/password authentication").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-RDS10").reason("Workshop environment is ephemeral - database deleted at end").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-RDS11").reason("Database in private subnet can use default port").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-RDS13").reason("Workshop database does not need backups").build(),
+            ack("AwsSolutions-RDS2", "Workshop non-sensitive test database does not need encryption at rest"),
+            ack("AwsSolutions-RDS3", "Workshop environment does not need Multi-AZ to reduce cost"),
+            ack("AwsSolutions-RDS6", "Workshop environment uses user/password authentication"),
+            ack("AwsSolutions-RDS10", "Workshop environment is ephemeral - database deleted at end"),
+            ack("AwsSolutions-RDS11", "Database in private subnet can use default port"),
+            ack("AwsSolutions-RDS13", "Workshop database does not need backups"),
 
             // VPC & Networking
-            new NagPackSuppression.Builder().id("AwsSolutions-VPC7").reason("Workshop environment does not need VPC flow logs").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-EC23").reason("Workshop security groups allow broad access for learning").build(),
+            ack("AwsSolutions-VPC7", "Workshop environment does not need VPC flow logs"),
+            ack("AwsSolutions-EC23", "Workshop security groups allow broad access for learning"),
 
             // Secrets Manager
-            new NagPackSuppression.Builder().id("AwsSolutions-SMG4").reason("Ephemeral workshop environment does not need secret rotation").build(),
+            ack("AwsSolutions-SMG4", "Ephemeral workshop environment does not need secret rotation"),
 
             // CloudFront
-            new NagPackSuppression.Builder().id("AwsSolutions-CFR1").reason("Workshop environment should be accessible from any geo").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-CFR2").reason("Ephemeral workshop environment does not need WAF").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-CFR3").reason("Ephemeral workshop environment does not need logging").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-CFR4").reason("Workshop IDE uses HTTP origin").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-CFR5").reason("Workshop IDE uses HTTP origin").build(),
+            ack("AwsSolutions-CFR1", "Workshop environment should be accessible from any geo"),
+            ack("AwsSolutions-CFR2", "Ephemeral workshop environment does not need WAF"),
+            ack("AwsSolutions-CFR3", "Ephemeral workshop environment does not need logging"),
+            ack("AwsSolutions-CFR4", "Workshop IDE uses HTTP origin"),
+            ack("AwsSolutions-CFR5", "Workshop IDE uses HTTP origin"),
 
             // EKS
-            new NagPackSuppression.Builder().id("AwsSolutions-EKS1").reason("Workshop EKS cluster uses public access for learning").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-EKS2").reason("Workshop EKS cluster does not need control plane logging").build(),
+            ack("AwsSolutions-EKS1", "Workshop EKS cluster uses public access for learning"),
+            ack("AwsSolutions-EKS2", "Workshop EKS cluster does not need control plane logging"),
 
             // EC2 & Auto Scaling
-            new NagPackSuppression.Builder().id("AwsSolutions-EC28").reason("Workshop instance does not need detailed monitoring").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-EC29").reason("Workshop instance does not need termination protection").build(),
+            ack("AwsSolutions-EC28", "Workshop instance does not need detailed monitoring"),
+            ack("AwsSolutions-EC29", "Workshop instance does not need termination protection"),
 
             // CodeBuild
-            new NagPackSuppression.Builder().id("AwsSolutions-CB4").reason("CodeBuild uses default AWS-managed CMK for S3").build(),
+            ack("AwsSolutions-CB4", "CodeBuild uses default AWS-managed CMK for S3"),
 
             // S3
-            new NagPackSuppression.Builder().id("AwsSolutions-S1").reason("Workshop S3 bucket does not need access logs").build(),
+            ack("AwsSolutions-S1", "Workshop S3 bucket does not need access logs"),
 
             // Lambda
-            new NagPackSuppression.Builder().id("AwsSolutions-L1").reason("Workshop environment uses CDK default Lambda runtimes").build(),
+            ack("AwsSolutions-L1", "Workshop environment uses CDK default Lambda runtimes"),
 
             // ELB
-            new NagPackSuppression.Builder().id("AwsSolutions-ELB2").reason("Workshop environment does not need ALB logs").build(),
+            ack("AwsSolutions-ELB2", "Workshop environment does not need ALB logs"),
 
             // ECS
-            new NagPackSuppression.Builder().id("AwsSolutions-ECS2").reason("Workshop environment uses temporary containers").build(),
-            new NagPackSuppression.Builder().id("AwsSolutions-ECS4").reason("Workshop environment does not need Container Insights").build(),
-
-            // CDK Nag validation
-            new NagPackSuppression.Builder().id("CdkNagValidationFailure").reason("Suppress CDK Nag validation warnings").build()
+            ack("AwsSolutions-ECS2", "Workshop environment uses temporary containers"),
+            ack("AwsSolutions-ECS4", "Workshop environment does not need Container Insights")
         );
 
-        NagSuppressions.addStackSuppressions(workshopStack, suppressions);
+        Validations.of(workshopStack).acknowledge(acknowledgments.toArray(Acknowledgment[]::new));
 
         app.synth();
+    }
+
+    private static Acknowledgment ack(String id, String reason) {
+        return Acknowledgment.builder().id(id).reason(reason).build();
     }
 }

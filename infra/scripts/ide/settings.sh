@@ -3,8 +3,8 @@
 # Common IDE settings - sourced by vscode.sh and code-editor.sh
 # =============================================================================
 
-# Extensions to install
-EXTENSIONS="vscjava.vscode-java-pack,ms-azuretools.vscode-docker,ms-kubernetes-tools.vscode-kubernetes-tools,vmware.vscode-boot-dev-pack"
+# Extensions to install, as <id>@<version> (managed by Renovate)
+EXTENSIONS="vscjava.vscode-java-pack@0.31.2,ms-azuretools.vscode-docker@2.0.0,ms-kubernetes-tools.vscode-kubernetes-tools@1.4.1,vmware.vscode-boot-dev-pack@0.2.2"
 
 # Extensions to uninstall (pre-installed but unwanted)
 EXTENSIONS_UNINSTALL="AmazonWebServices.aws-toolkit-vscode,AmazonWebServices.amazon-q-vscode"

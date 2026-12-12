@@ -117,7 +117,7 @@ public class CfnPreDeleteCleanup extends Construct {
         // Create cleanup Lambda function
         Function cleanupFunction = Function.Builder.create(this, "Function")
             .functionName(prefix + "-cfn-pre-delete-cleanup")
-            .runtime(Runtime.PYTHON_3_13)
+            .runtime(Runtime.PYTHON_3_15)
             .handler("index.lambda_handler")
             .code(Code.fromInline(loadFile("/lambda/cfn-pre-delete-cleanup.py")))
             .role(lambdaRole)

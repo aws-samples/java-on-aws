@@ -77,7 +77,7 @@ public class Unicorn extends Construct {
         Function databaseSetupFunction = Function.Builder.create(this, "UnicornStoreDatabaseSetupFunction")
             .code(Code.fromInline(loadFile("/lambda/database-setup.py")))
             .handler("index.lambda_handler")
-            .runtime(Runtime.PYTHON_3_13)
+            .runtime(Runtime.PYTHON_3_15)
             .functionName("unicornstore-database-setup")
             .timeout(Duration.minutes(3))
             .vpc(props.getVpc())
