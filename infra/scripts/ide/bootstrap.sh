@@ -11,23 +11,25 @@ echo "Parameters: GIT_BRANCH=$GIT_BRANCH, TEMPLATE_TYPE=$TEMPLATE_TYPE, PREFIX=$
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/functions.sh"
 
+AWS_CLI_VERSION="2.43.5"
+
 log_info "Updating system packages..."
-dnf update -y -q
+retry_critical "System package update" "dnf update -y -q"
 
 log_info "Installing jq and Docker..."
-dnf install -y -q jq docker
+retry_critical "jq and Docker" "dnf install -y -q jq docker"
 service docker start
 usermod -aG docker ec2-user
 
-log_info "Installing AWS CLI..."
+log_info "Installing AWS CLI ${AWS_CLI_VERSION}..."
+retry_critical "AWS CLI ${AWS_CLI_VERSION} download" \
+    "curl -fsSL -o /tmp/aws-cli.zip https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m)-${AWS_CLI_VERSION}.zip"
 install_with_version "AWS CLI" \
-    "curl -LSsf -o /tmp/aws-cli.zip https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip && rm -rf /tmp/aws && unzip -q -d /tmp /tmp/aws-cli.zip && /tmp/aws/install --update && rm -rf /tmp/aws*" \
+    "rm -rf /tmp/aws && unzip -q -d /tmp /tmp/aws-cli.zip && /tmp/aws/install --update && rm -rf /tmp/aws*" \
     "aws --version | awk '{print \$1\" \"\$2}'"
 
 log_info "Installing CloudFormation helper scripts..."
-install_with_version "CloudFormation helper scripts" \
-    "dnf install -y aws-cfn-bootstrap" \
-    "rpm -q aws-cfn-bootstrap --queryformat '%{VERSION}'"
+retry_critical "CloudFormation helper scripts" "dnf install -y -q aws-cfn-bootstrap"
 
 log_info "Fetching IDE password from Secrets Manager..."
 IDE_PASSWORD=$(aws secretsmanager get-secret-value --secret-id "${PREFIX}-ide-password" --query SecretString --output text | jq -r .password)

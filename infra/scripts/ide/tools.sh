@@ -30,15 +30,26 @@ echo "Architecture: ARCH=$ARCH, ARCH_UNAME=$ARCH_UNAME, ARCH_K8S=$ARCH_K8S"
 
 # Version definitions (managed by Renovate)
 JAVA_VERSION="25"
-NVM_VERSION="0.40.3"
-NODE_VERSION="20"
-MAVEN_VERSION="3.9.11"
+NVM_VERSION="0.41.0"
+NODE_VERSION="26.15.0"
+CDK_CLI_VERSION="2.1149.0"
+ARTILLERY_VERSION="2.0.34"
+MAVEN_VERSION="3.9.16"
+SAM_CLI_VERSION="1.174.1"
+SESSION_MANAGER_PLUGIN_VERSION="1.2.896.0"
 KUBECTL_VERSION="1.37.3"
 KUBECTL_BUILD_DATE="2026-12-04"  # date folder of the EKS kubectl build in the amazon-eks bucket
 HELM_VERSION="4.3.3"
 EKS_NODE_VIEWER_VERSION="0.7.4"
-SOCI_VERSION="0.12.0"
-YQ_VERSION="4.49.2"
+K9S_VERSION="0.60.0"
+E1S_VERSION="2.1.0"
+SOCI_VERSION="0.16.1"
+YQ_VERSION="4.54.3"
+DIRENV_VERSION="2.38.2"
+UV_VERSION="0.13.13"
+EKS_MCP_VERSION="${EKS_MCP_VERSION:-0.2.5}"
+KIRO_CLI_VERSION="3.10.2"
+CLAUDE_CODE_VERSION="2.1.332"
 
 cd /tmp
 
@@ -69,9 +80,9 @@ install_nodejs() {
     [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
 
     retry_critical "Node.js ${NODE_VERSION}" "nvm install ${NODE_VERSION}"
-    install_with_version "npm" "nvm install-latest-npm" "npm --version"
-    install_with_version "CDK" "npm install -g aws-cdk" "cdk version"
-    install_with_version "Artillery" "npm install -g artillery" "artillery --version | grep 'Artillery:' | awk '{print \$2}'"
+    echo "✅ Success: npm $(npm --version)"
+    retry_critical "CDK ${CDK_CLI_VERSION}" "npm install -g aws-cdk@${CDK_CLI_VERSION}"
+    retry_critical "Artillery ${ARTILLERY_VERSION}" "npm install -g artillery@${ARTILLERY_VERSION}"
 }
 
 install_maven() {
@@ -88,29 +99,23 @@ install_maven() {
 }
 
 install_aws_tools() {
-    log_info "Installing AWS SAM CLI for ${ARCH_SAM}..."
+    log_info "Installing AWS SAM CLI ${SAM_CLI_VERSION} for ${ARCH_SAM}..."
     retry_critical "AWS SAM CLI download" \
-        "curl -fsSL 'https://github.com/aws/aws-sam-cli/releases/latest/download/aws-sam-cli-linux-${ARCH_SAM}.zip' -o 'aws-sam-cli-linux-${ARCH_SAM}.zip'"
+        "curl -fsSL 'https://github.com/aws/aws-sam-cli/releases/download/v${SAM_CLI_VERSION}/aws-sam-cli-linux-${ARCH_SAM}.zip' -o 'aws-sam-cli-linux-${ARCH_SAM}.zip'"
     unzip -q aws-sam-cli-linux-${ARCH_SAM}.zip -d sam-installation
     install_with_version "AWS SAM CLI" "sudo ./sam-installation/install --update" "/usr/local/bin/sam --version | awk '{print \$4}'"
     rm -rf ./sam-installation/ aws-sam-cli-linux-${ARCH_SAM}.zip
 
-    log_info "Installing Session Manager Plugin for ${ARCH_UNAME}..."
+    log_info "Installing Session Manager Plugin ${SESSION_MANAGER_PLUGIN_VERSION} for ${ARCH_UNAME}..."
     if [ "$ARCH_UNAME" = "aarch64" ]; then
         SSM_ARCH="linux_arm64"
     else
         SSM_ARCH="linux_64bit"
     fi
-    curl -sS -L "https://s3.amazonaws.com/session-manager-downloads/plugin/latest/${SSM_ARCH}/session-manager-plugin.rpm" -o "session-manager-plugin.rpm"
+    retry_critical "Session Manager Plugin download" \
+        "curl -fsSL 'https://s3.amazonaws.com/session-manager-downloads/plugin/${SESSION_MANAGER_PLUGIN_VERSION}/${SSM_ARCH}/session-manager-plugin.rpm' -o session-manager-plugin.rpm"
     install_with_version "Session Manager Plugin" "sudo dnf -q install -y session-manager-plugin.rpm" "session-manager-plugin --version 2>/dev/null | head -1"
     rm session-manager-plugin.rpm
-}
-
-# download_e1s: latest e1s release tarball to /tmp/e1s.tar.gz (GitHub API + release asset)
-download_e1s() {
-    local version
-    version=$(curl -fsS https://api.github.com/repos/keidarcy/e1s/releases/latest | jq -r '.tag_name') || return 1
-    curl -sSLf "https://github.com/keidarcy/e1s/releases/download/${version}/e1s_${version#v}_linux_${ARCH_K8S}.tar.gz" -o /tmp/e1s.tar.gz
 }
 
 install_kubernetes_tools() {
@@ -131,14 +136,18 @@ install_kubernetes_tools() {
     chmod +x eks-node-viewer
     sudo mv eks-node-viewer /usr/local/bin
 
-    log_info "Installing k9s..."
+    log_info "Installing k9s ${K9S_VERSION}..."
+    mkdir -p "$HOME/.local/bin"
     export PATH="$HOME/.local/bin:$PATH"
-    retry_optional "k9s" "curl -fsS https://webinstall.dev/k9s -o /tmp/k9s-install.sh && bash /tmp/k9s-install.sh" || true
+    if retry_optional "k9s ${K9S_VERSION} download" \
+        "curl -fsSL 'https://github.com/derailed/k9s/releases/download/v${K9S_VERSION}/k9s_Linux_${ARCH_K8S}.tar.gz' -o /tmp/k9s.tar.gz"; then
+        tar -xzf /tmp/k9s.tar.gz -C "$HOME/.local/bin" k9s && rm -f /tmp/k9s.tar.gz
+    fi
 
-    log_info "Installing e1s..."
-    if retry_optional "e1s download" download_e1s; then
-        tar -xzf /tmp/e1s.tar.gz -C /tmp
-        install_with_version "e1s" "cp /tmp/e1s $HOME/.local/bin/ && rm -f /tmp/e1s.tar.gz /tmp/e1s" "e1s --version 2>/dev/null | grep 'Current:' | awk '{print \$2}'" "LOG" || true
+    log_info "Installing e1s ${E1S_VERSION}..."
+    if retry_optional "e1s ${E1S_VERSION} download" \
+        "curl -fsSL 'https://github.com/keidarcy/e1s/releases/download/v${E1S_VERSION}/e1s_${E1S_VERSION}_linux_${ARCH_K8S}.tar.gz' -o /tmp/e1s.tar.gz"; then
+        tar -xzf /tmp/e1s.tar.gz -C "$HOME/.local/bin" e1s && rm -f /tmp/e1s.tar.gz
     fi
 }
 
@@ -165,8 +174,10 @@ install_utilities() {
     tar xzf yq_linux_${ARCH_YQ}.tar.gz && sudo mv yq_linux_${ARCH_YQ} /usr/bin/yq
     rm yq_linux_${ARCH_YQ}.tar.gz
 
-    log_info "Installing direnv..."
-    retry_critical "direnv" "curl -fsSL https://direnv.net/install.sh -o /tmp/direnv-install.sh && bash /tmp/direnv-install.sh"
+    log_info "Installing direnv ${DIRENV_VERSION}..."
+    retry_critical "direnv ${DIRENV_VERSION}" \
+        "curl -fsSL 'https://github.com/direnv/direnv/releases/download/v${DIRENV_VERSION}/direnv.linux-${ARCH_K8S}' -o /tmp/direnv"
+    sudo install -m 755 /tmp/direnv /usr/local/bin/direnv && rm -f /tmp/direnv
     mkdir -p ~/.config/direnv
     echo -e '[whitelist]\nprefix = [ "/home/ec2-user/environment" ]' > ~/.config/direnv/direnv.toml
 }
@@ -176,43 +187,45 @@ install_uv() {
     # Installing here (base tools) instead of the workshop phase means the package is
     # already on PATH and warmed before the first `claude` session, so eks-mcp connects
     # immediately instead of failing on a cold multi-package download.
-    log_info "Installing uv (uvx) and prewarming eks-mcp-server..."
-    retry_optional "uv" "curl -LsSf https://astral.sh/uv/install.sh -o /tmp/uv-install.sh && sh /tmp/uv-install.sh"
+    log_info "Installing uv ${UV_VERSION} (uvx) and prewarming eks-mcp-server ${EKS_MCP_VERSION}..."
+    retry_critical "uv ${UV_VERSION}" \
+        "curl -LsSf https://astral.sh/uv/${UV_VERSION}/install.sh -o /tmp/uv-install.sh && sh /tmp/uv-install.sh"
     export PATH="$HOME/.local/bin:$PATH"
     # Make ~/.local/bin persistent for login shells and zsh (.zshrc sources workshop.sh).
     grep -q '^export PATH=.*\.local/bin' /etc/profile.d/workshop.sh 2>/dev/null \
         || echo "export PATH=\$PATH:\$HOME/.local/bin" | sudo tee -a /etc/profile.d/workshop.sh >/dev/null
-    if command -v uvx >/dev/null 2>&1; then
-        uvx "awslabs.eks-mcp-server@${EKS_MCP_VERSION:-0.2.1}" --help >/dev/null 2>&1 \
-            && echo "✅ Success: uv $(uv --version 2>/dev/null | awk '{print $2}') (eks-mcp-server prewarmed)" \
-            || echo "⚠️  Warning: uv installed but eks-mcp-server prewarm failed"
-    else
-        echo "⚠️  Warning: uv installation could not be verified"
+    if ! command -v uvx >/dev/null 2>&1; then
+        echo "💥 FATAL: uv ${UV_VERSION} installed but uvx is not on PATH"
+        exit 1
     fi
+    uvx "awslabs.eks-mcp-server@${EKS_MCP_VERSION}" --help >/dev/null 2>&1 \
+        && echo "✅ Success: uv $(uv --version 2>/dev/null | awk '{print $2}') (eks-mcp-server prewarmed)" \
+        || echo "⚠️  Warning: uv installed but eks-mcp-server prewarm failed"
 }
 
 install_kiro_cli() {
-    log_info "Installing Kiro CLI..."
-    retry_optional "Kiro CLI" \
-        "curl -fsSL https://cli.kiro.dev/install -o /tmp/kiro_cli_install.sh && bash /tmp/kiro_cli_install.sh"
+    log_info "Installing Kiro CLI ${KIRO_CLI_VERSION}..."
+    retry_critical "Kiro CLI ${KIRO_CLI_VERSION}" \
+        "curl -fsSL https://cli.kiro.dev/install -o /tmp/kiro_cli_install.sh && bash /tmp/kiro_cli_install.sh --version ${KIRO_CLI_VERSION}"
 
     if $HOME/.local/bin/kiro-cli --version >/dev/null 2>&1; then
         local version=$($HOME/.local/bin/kiro-cli --version 2>/dev/null | head -1)
         echo "✅ Success: Kiro CLI $version"
     else
-        echo "⚠️  Warning: Kiro CLI installation could not be verified"
+        echo "💥 FATAL: Kiro CLI ${KIRO_CLI_VERSION} installed but kiro-cli does not run"
+        exit 1
     fi
 }
 
 install_claude_code() {
-    log_info "Installing Claude Code..."
+    log_info "Installing Claude Code ${CLAUDE_CODE_VERSION}..."
     # The installer is rate limited at times (HTTP 429 on every attempt within 20 s at stack
     # creation): retry with a growing wait (about 4 min in total), then fall back to the npm
     # package, which comes from the npm registry. Workshops run Claude Code, so the bootstrap
     # stops when neither works.
     local attempt delay=5
     for attempt in 1 2 3 4 5 6 7 8; do
-        if curl -fsSL https://claude.ai/install.sh -o /tmp/claude_install.sh && bash /tmp/claude_install.sh; then
+        if curl -fsSL https://claude.ai/install.sh -o /tmp/claude_install.sh && bash /tmp/claude_install.sh "${CLAUDE_CODE_VERSION}"; then
             break
         fi
         echo "❌ Failed attempt ${attempt}/8: Claude Code installer"
@@ -223,7 +236,7 @@ install_claude_code() {
     done
     if ! $HOME/.local/bin/claude --version >/dev/null 2>&1; then
         log_info "Claude Code installer unavailable, installing from npm..."
-        if retry_optional "Claude Code (npm)" "npm install -g @anthropic-ai/claude-code"; then
+        if retry_optional "Claude Code (npm)" "npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"; then
             mkdir -p "$HOME/.local/bin"
             ln -sf "$(npm prefix -g)/bin/claude" "$HOME/.local/bin/claude"
         fi
