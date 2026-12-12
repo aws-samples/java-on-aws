@@ -1,0 +1,126 @@
+// Renovate: versions in the workshop shell scripts and the EKS version in the CDK app.
+// Manifests (pom.xml, requirements.txt, Dockerfiles, GitHub Actions) stay with Dependabot,
+// except the thread-dump Lambda's kubernetes client, which follows the EKS version here.
+//
+// A version line is tracked when the line above it is a comment:
+//   # renovate: datasource=<datasource> depName=<name> [registryUrl=<url>] [versioning=<v>] [extractVersion=<regex>]
+//   NAME="<version>"            or   NAME="${NAME:-<version>}"
+// A commit pin uses:  # renovate: datasource=git-refs depName=<git URL> branch=<branch>
+// Runs from .github/workflows/renovate.yml. Ticking an item in the Dependency Dashboard
+// issue takes effect at the next run (monthly, or "Run workflow" by hand).
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended"],
+  enabledManagers: ["custom.regex"],
+  timezone: "Europe/Berlin",
+  minimumReleaseAge: "3 days",
+  prHourlyLimit: 0,
+  prConcurrentLimit: 0,
+  labels: ["dependencies"],
+  customDatasources: {
+    "kiro-cli": {
+      defaultRegistryUrlTemplate: "https://prod.download.cli.kiro.dev/stable/latest/manifest.json",
+      transformTemplates: ['{"releases": [{"version": version}]}'],
+    },
+  },
+  customManagers: [
+    {
+      customType: "regex",
+      description: "Annotated version variables in the workshop scripts",
+      managerFilePatterns: ["/^infra/scripts/.+\\.sh$/"],
+      matchStrings: [
+        '#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+registryUrl=(?<registryUrl>\\S+))?(?:\\s+versioning=(?<versioning>\\S+))?(?:\\s+extractVersion=(?<extractVersion>\\S+))?\\s*\\n\\s*[A-Z0-9_]+="(?:\\$\\{[A-Z0-9_]+:-)?(?<currentValue>[^"}]+)\\}?"',
+        '#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*tag:\\s*"(?<currentValue>[^"]+)"',
+      ],
+      versioningTemplate: "{{#if versioning}}{{{versioning}}}{{else}}semver-coerced{{/if}}",
+      extractVersionTemplate: "{{#if extractVersion}}{{{extractVersion}}}{{else}}^(?<version>.+)${{/if}}",
+    },
+    {
+      customType: "regex",
+      description: "Commit pins in the workshop scripts",
+      managerFilePatterns: ["/^infra/scripts/.+\\.sh$/"],
+      matchStrings: [
+        '#\\s*renovate:\\s*datasource=git-refs\\s+depName=(?<depName>\\S+)\\s+branch=(?<currentValue>\\S+)\\s*\\n\\s*[A-Z0-9_]+="(?<currentDigest>[0-9a-f]{40})"',
+      ],
+      datasourceTemplate: "git-refs",
+    },
+    {
+      customType: "regex",
+      description: "Annotated packages in the thread-dump Lambda requirements",
+      managerFilePatterns: ["/^infra/scripts/setup/thread-dump-lambda/requirements\\.txt$/"],
+      matchStrings: [
+        '#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n[A-Za-z0-9_.-]+==(?<currentValue>\\S+)',
+      ],
+    },
+    {
+      customType: "regex",
+      description: "EKS Kubernetes version in the CDK app",
+      managerFilePatterns: ["/^infra/cdk/src/main/java/sample/com/constructs/Eks\\.java$/"],
+      matchStrings: ["KubernetesVersion\\.V(?<major>\\d+)_(?<minor>\\d+)"],
+      currentValueTemplate: "{{{major}}}.{{{minor}}}",
+      datasourceTemplate: "endoflife-date",
+      depNameTemplate: "amazon-eks",
+      versioningTemplate: "loose",
+      autoReplaceStringTemplate: "KubernetesVersion.V{{{replace '\\.' '_' newValue}}}",
+    },
+  ],
+  packageRules: [
+    {
+      description: "endoflife.date reports EKS releases as <minor>-eks-<n>: keep the minor",
+      matchDatasources: ["endoflife-date"],
+      matchPackageNames: ["amazon-eks"],
+      extractVersion: "^(?<version>\\d+\\.\\d+)",
+    },
+    {
+      description: "Node.js LTS lines only (even majors)",
+      matchPackageNames: ["node"],
+      allowedVersions: "/^\\d*[02468]\\./",
+    },
+    {
+      description: "Claude Code stable channel",
+      matchPackageNames: ["@anthropic-ai/claude-code"],
+      followTag: "stable",
+    },
+    {
+      description: "AWS CLI v2",
+      matchPackageNames: ["aws/aws-cli"],
+      allowedVersions: "/^2\\./",
+    },
+    {
+      description: "Grafana 13 needs HTTPS for the Profiles app (see infra/scripts/setup/monitoring.sh)",
+      matchPackageNames: ["grafana/grafana"],
+      allowedVersions: "<13",
+    },
+    {
+      description: "Hold major versions for a decision: Helm, Maven",
+      matchPackageNames: ["helm/helm", "org.apache.maven:apache-maven"],
+      matchUpdateTypes: ["major"],
+      dependencyDashboardApproval: true,
+    },
+    {
+      description: "One pull request for the IDE tools",
+      matchFileNames: ["infra/scripts/ide/**"],
+      matchUpdateTypes: ["minor", "patch", "digest"],
+      groupName: "IDE tools",
+    },
+    {
+      description: "One pull request for the cluster components",
+      matchFileNames: ["infra/scripts/setup/**", "infra/scripts/deploy/**"],
+      matchUpdateTypes: ["minor", "patch"],
+      matchPackageNames: ["!kubernetes"],
+      groupName: "Cluster components",
+    },
+    {
+      description: "EKS version, kubectl and the Lambda's kubernetes client move together, after approval in the dashboard",
+      matchPackageNames: ["amazon-eks", "kubernetes/kubernetes", "kubernetes"],
+      matchUpdateTypes: ["minor", "major"],
+      groupName: "Kubernetes",
+      dependencyDashboardApproval: true,
+    },
+    {
+      description: "EKS MCP Server is pinned in the IDE and the deploy scripts: one pull request for all",
+      matchPackageNames: ["awslabs.eks-mcp-server"],
+      groupName: "IDE tools",
+    },
+  ],
+}

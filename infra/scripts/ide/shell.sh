@@ -12,10 +12,15 @@ log_info() {
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lib/retry.sh"
 
 # Versions (managed by Renovate); oh-my-zsh has no releases, so it is pinned to a commit
+# renovate: datasource=git-refs depName=https://github.com/ohmyzsh/ohmyzsh branch=master
 OH_MY_ZSH_COMMIT="8e3f188f0163b652e8c899bc47aae5ba66cfce45"
+# renovate: datasource=github-tags depName=romkatv/powerlevel10k
 POWERLEVEL10K_VERSION="v1.21.0"
+# renovate: datasource=github-tags depName=zsh-users/zsh-autosuggestions
 ZSH_AUTOSUGGESTIONS_VERSION="v0.7.1"
+# renovate: datasource=github-tags depName=zsh-users/zsh-syntax-highlighting
 ZSH_SYNTAX_HIGHLIGHTING_VERSION="0.8.0"
+# renovate: datasource=github-releases depName=junegunn/fzf
 FZF_VERSION="v0.75.0"
 
 # clone <url> <ref> <dir>: shallow clone of a tag or commit from GitHub, retried; each

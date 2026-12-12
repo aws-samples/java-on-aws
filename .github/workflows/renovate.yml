@@ -1,0 +1,32 @@
+# Runs Renovate on this repository with the workflow's own token, monthly and by hand
+# ("Run workflow"). Configuration: .github/renovate.json5. Renovate opens version pull
+# requests and keeps the Dependency Dashboard issue up to date. CI on its pull requests
+# starts after a maintainer approves the run.
+name: Renovate
+
+on:
+  schedule:
+    - cron: "0 4 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: renovate
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: renovatebot/github-action@v48.0.2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_ONBOARDING: "false"
+          RENOVATE_REQUIRE_CONFIG: "required"
+          LOG_LEVEL: info

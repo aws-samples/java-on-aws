@@ -30,25 +30,43 @@ echo "Architecture: ARCH=$ARCH, ARCH_UNAME=$ARCH_UNAME, ARCH_K8S=$ARCH_K8S"
 
 # Version definitions (managed by Renovate)
 JAVA_VERSION="25"
+# renovate: datasource=github-releases depName=nvm-sh/nvm extractVersion=^v(?<version>.+)$
 NVM_VERSION="0.41.0"
+# renovate: datasource=node-version depName=node
 NODE_VERSION="26.15.0"
+# renovate: datasource=npm depName=aws-cdk
 CDK_CLI_VERSION="2.1149.0"
+# renovate: datasource=npm depName=artillery
 ARTILLERY_VERSION="2.0.34"
+# renovate: datasource=maven depName=org.apache.maven:apache-maven
 MAVEN_VERSION="3.9.16"
+# renovate: datasource=github-releases depName=aws/aws-sam-cli extractVersion=^v(?<version>.+)$
 SAM_CLI_VERSION="1.174.1"
+# renovate: datasource=github-tags depName=aws/session-manager-plugin versioning=loose
 SESSION_MANAGER_PLUGIN_VERSION="1.2.896.0"
-KUBECTL_VERSION="1.37.3"
-KUBECTL_BUILD_DATE="2026-12-04"  # date folder of the EKS kubectl build in the amazon-eks bucket
+# renovate: datasource=github-releases depName=kubernetes/kubernetes extractVersion=^v(?<version>.+)$
+KUBECTL_VERSION="1.37.4"
+# renovate: datasource=github-releases depName=helm/helm extractVersion=^v(?<version>.+)$
 HELM_VERSION="4.3.3"
+# renovate: datasource=github-releases depName=awslabs/eks-node-viewer extractVersion=^v(?<version>.+)$
 EKS_NODE_VIEWER_VERSION="0.7.4"
+# renovate: datasource=github-releases depName=derailed/k9s extractVersion=^v(?<version>.+)$
 K9S_VERSION="0.60.0"
+# renovate: datasource=github-releases depName=keidarcy/e1s extractVersion=^v(?<version>.+)$
 E1S_VERSION="2.1.0"
+# renovate: datasource=github-releases depName=awslabs/soci-snapshotter extractVersion=^v(?<version>.+)$
 SOCI_VERSION="0.16.1"
+# renovate: datasource=github-releases depName=mikefarah/yq extractVersion=^v(?<version>.+)$
 YQ_VERSION="4.54.3"
+# renovate: datasource=github-releases depName=direnv/direnv extractVersion=^v(?<version>.+)$
 DIRENV_VERSION="2.38.2"
+# renovate: datasource=pypi depName=uv
 UV_VERSION="0.13.13"
+# renovate: datasource=pypi depName=awslabs.eks-mcp-server
 EKS_MCP_VERSION="${EKS_MCP_VERSION:-0.2.5}"
+# renovate: datasource=custom.kiro-cli depName=kiro-cli
 KIRO_CLI_VERSION="3.10.2"
+# renovate: datasource=npm depName=@anthropic-ai/claude-code
 CLAUDE_CODE_VERSION="2.1.332"
 
 cd /tmp
@@ -120,7 +138,7 @@ install_aws_tools() {
 
 install_kubernetes_tools() {
     log_info "Installing kubectl ${KUBECTL_VERSION} for ${ARCH_K8S}..."
-    download_and_verify "https://s3.us-west-2.amazonaws.com/amazon-eks/${KUBECTL_VERSION}/${KUBECTL_BUILD_DATE}/bin/linux/${ARCH_K8S}/kubectl" "kubectl" "kubectl ${KUBECTL_VERSION}"
+    download_and_verify "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/${ARCH_K8S}/kubectl" "kubectl" "kubectl ${KUBECTL_VERSION}"
     chmod +x ./kubectl
     mkdir -p $HOME/bin && cp ./kubectl $HOME/bin/kubectl && export PATH=$PATH:$HOME/bin
     echo "export PATH=\$PATH:\$HOME/bin" | sudo tee -a /etc/profile.d/workshop.sh >/dev/null
