@@ -42,9 +42,9 @@ WORK=""
 CHARTS=""
 
 # Chart versions, downloaded once with retries before any install
-PROMETHEUS_CHART_VERSION="31.0.0"
-PYROSCOPE_CHART_VERSION="2.4.4"
-GRAFANA_CHART_VERSION="14.7.0"
+PROMETHEUS_CHART_VERSION="31.0.2"
+PYROSCOPE_CHART_VERSION="2.5.1"
+GRAFANA_CHART_VERSION="14.8.0"
 
 # Optional NodePool for the stack: MONITORING_NODEPOOL, set by a workshop template that keeps
 # the platform off its app's node (java-performance). Applied at install, so the PVCs of
@@ -247,7 +247,7 @@ cat > "$GRAFANA_VALUES_FILE" <<EOF
 # Grafana over HTTP, not a browser secure context). Grafana 12.x + plugin
 # 1.17.0 is the combination that loads over HTTP.
 image:
-  tag: "12.3.1"
+  tag: "12.3.11"
 
 # Profiles Drilldown, pinned to 1.17.0: the 2.x line calls crypto.randomUUID()
 # at load, which browsers expose only over HTTPS/localhost, so it fails over the
