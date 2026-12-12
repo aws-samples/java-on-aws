@@ -57,12 +57,7 @@ export IDE_DOMAIN
 
 IDE_TYPE="${IDE_TYPE:-code-editor}"
 echo "IDE type: $IDE_TYPE"
-
-if [ "$IDE_TYPE" = "code-editor" ]; then
-    CODE_ALIAS='alias code="/home/ec2-user/.local/bin/code-editor-server"'
-else
-    CODE_ALIAS='alias code="code-server"'
-fi
+source "${SCRIPT_DIR}/settings.sh"
 
 ACCOUNT_ID=$(aws sts get-caller-identity --output text --query Account)
 
@@ -80,7 +75,9 @@ export EC2_URL="$EC2_URL"
 export IDE_DOMAIN="$IDE_DOMAIN"
 export IDE_URL="https://$IDE_DOMAIN"
 export IDE_PASSWORD="$IDE_PASSWORD"
-$CODE_ALIAS
+export IDE_TYPE="$IDE_TYPE"
+export IDE_USER_DIR="$IDE_USER_DIR"
+alias code="$IDE_CLI"
 EOF
 
 source /etc/profile.d/workshop.sh

@@ -24,7 +24,7 @@ infra/
 │   │   ├── WorkshopStack.java        # Main stack with conditional resources
 │   │   └── constructs/               # Reusable CDK constructs
 │   │       ├── Vpc.java              # VPC with 2 AZs, 1 NAT gateway
-│   │       ├── Ide.java              # VS Code/Code Editor IDE environment
+│   │       ├── Ide.java              # Browser IDE (Code Editor or code-server)
 │   │       ├── Eks.java              # EKS v2 with Auto Mode
 │   │       ├── Database.java         # Aurora PostgreSQL Serverless v2
 │   │       ├── CodeBuild.java        # Service-linked role creation
@@ -62,10 +62,10 @@ infra/
 │   ├── ide/                          # IDE bootstrap scripts
 │   │   ├── functions.sh              # Shared helpers (retry, logging)
 │   │   ├── bootstrap.sh              # Main bootstrap orchestration
-│   │   ├── vscode.sh                 # code-server installation
+│   │   ├── code-server.sh            # code-server installation
 │   │   ├── code-editor.sh            # AWS Code Editor installation
 │   │   ├── tools.sh                  # Development tools (Java, kubectl, etc.)
-│   │   ├── settings.sh               # IDE settings configuration
+│   │   ├── settings.sh               # Settings, extensions and Caddy for both editors
 │   │   ├── shell.sh                  # zsh + oh-my-zsh + powerlevel10k
 │   │   └── shell-p10k.zsh            # Powerlevel10k config
 │   ├── templates/                    # Workshop-specific post-deploy scripts
@@ -198,7 +198,7 @@ The IDE includes comprehensive development tooling:
 
 ### IDE Configuration
 
-VS Code/Code Editor is configured for distraction-free workshop experience:
+Both editors get the same settings and extensions (`scripts/ide/settings.sh`):
 - AI features disabled (Copilot, Agent panel, Amazon Q)
 - Workspace trust disabled
 - Terminal opens on startup
@@ -359,9 +359,9 @@ Scripts detect architecture and download appropriate binaries for kubectl, SAM C
 
 ### IDE Types
 
-Two IDE options available via `IdeType` parameter:
-- `CODE_EDITOR` (default): AWS Code Editor with token-based URL for Workshop Studio
-- `VSCODE`: code-server with password authentication
+A workshop picks its IDE with `"ide"` in `workshops.json` (`IdeType` in the CDK); both open from `IdeUrl` without a login page:
+- `code-editor` (default): AWS Code Editor, the password as its connection token (`?tkn=`)
+- `code-server`: code-server behind Caddy, which turns `?tkn=` into code-server's session cookie and serves forwarded ports at `/ports/<port>/`
 
 ### IDE Architecture
 

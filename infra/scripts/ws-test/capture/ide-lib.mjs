@@ -1,4 +1,4 @@
-// Helpers for driving Code Editor in headless Chrome (used by ide.mjs).
+// Helpers for driving the workshop IDE in headless Chrome (used by ide.mjs).
 import { chromium } from 'playwright-core';
 
 const MASK = '123456789012';

@@ -89,9 +89,9 @@ alias k=kubectl
 if [ -d "/home/ec2-user/.local/lib/code-editor-"* ]; then
     # AWS Code Editor - use remote-cli for opening files in running instance
     alias code="$(echo /home/ec2-user/.local/lib/code-editor-*/dist/bin/remote-cli/code)"
-elif command -v code-server &>/dev/null; then
-    # code-server
-    alias code=/usr/lib/code-server/bin/code-server
+elif [ -x /opt/code-server/bin/code-server ]; then
+    # code-server - opens files in the running instance from its terminals
+    alias code=/opt/code-server/bin/code-server
 fi
 
 # kubectl completion
@@ -110,19 +110,5 @@ EOF
 log_info "Copying .p10k.zsh..."
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cp "${SCRIPT_DIR}/shell-p10k.zsh" ~/.p10k.zsh
-
-log_info "Configuring IDE to use zsh..."
-# Check both code-server and code-editor settings.json paths
-for settings_path in \
-    "$HOME/.local/share/code-server/User/settings.json" \
-    "$HOME/.code-editor-server/data/User/settings.json"; do
-    if [ -f "$settings_path" ]; then
-        log_info "Updating $settings_path for zsh terminal..."
-        jq '. + {"terminal.integrated.defaultProfile.linux": "zsh"}' \
-            "$settings_path" > /tmp/settings.json \
-            && mv /tmp/settings.json "$settings_path"
-        break
-    fi
-done
 
 log_info "Shell setup completed successfully"

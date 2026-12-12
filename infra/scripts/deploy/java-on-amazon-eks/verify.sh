@@ -148,6 +148,21 @@ else
 fi
 rm -rf "${CLAUDE_DIR}"
 
+# 10. code-server opens from IdeUrl without the login page (Caddy turns ?tkn= into the
+# session cookie, ide/code-server.sh) and asks for the password without it.
+if [ "${IDE_TYPE:-code-editor}" = "code-server" ]; then
+  systemctl is-active --quiet code-server@ec2-user \
+    && log_success "code-server service active" || fail "code-server service not active (ide/code-server.sh)"
+  COOKIE="$(curl -s -D - -o /dev/null --max-time 10 "http://127.0.0.1/?folder=${ENV_DIR}&tkn=${IDE_PASSWORD}" \
+    | tr -d '\r' | sed -n 's/^[Ss]et-[Cc]ookie: \(code-server-session=[^;]*\).*/\1/p')"
+  CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -H "Cookie: ${COOKIE}" "http://127.0.0.1/?folder=${ENV_DIR}")"
+  [ -n "${COOKIE}" ] && [ "${CODE}" = "200" ] \
+    && log_success "IdeUrl signs in to code-server" || fail "IdeUrl does not sign in to code-server (got ${CODE})"
+  ANON="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/?folder=${ENV_DIR}")"
+  [ "${ANON}" = "302" ] \
+    && log_success "code-server asks for the password without the token" || fail "code-server answers without the token (got ${ANON})"
+fi
+
 if [ "${FAIL}" -eq 0 ]; then
   echo "✅ Success: java-on-amazon-eks environment verified (app ${URL})"
 else

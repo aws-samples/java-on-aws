@@ -19,6 +19,7 @@
     {
       "template": "java-on-amazon-eks",
       "repository": "java-on-amazon-eks",
+      "ide": "code-server",
       "policies": ["common", "java-on-amazon-eks"],
       "test": {
         "enabled": true,
