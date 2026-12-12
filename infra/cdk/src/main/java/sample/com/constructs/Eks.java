@@ -36,7 +36,7 @@ public class Eks extends Construct {
         // Create EKS cluster with Auto Mode (default)
         Cluster.Builder clusterBuilder = Cluster.Builder.create(this, "Cluster")
             .clusterName(prefix + "-eks")
-            .version(KubernetesVersion.V1_34)
+            .version(KubernetesVersion.V1_37)
             .vpc(props.getVpc());
 
         // Add security group if provided
