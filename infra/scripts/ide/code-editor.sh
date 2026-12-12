@@ -1,4 +1,10 @@
 #!/bin/bash
+# =============================================================================
+# code-editor.sh — installs AWS Code Editor on the IDE (run as root by bootstrap.sh when
+# IDE_TYPE=code-editor). Needs IDE_PASSWORD. Writes the code-editor@ systemd service on
+# 127.0.0.1:8889 with the password as its connection token (IdeUrl ?tkn=), the shared user
+# settings and extensions (settings.sh), and Caddy on port 80 in front of it.
+# =============================================================================
 set -e
 
 CODEEDITOR_CLOUDFRONT_BASE_URL="https://code-editor.amazonaws.com/content/code-editor-server/dist"
@@ -11,6 +17,7 @@ CODE_EDITOR_DIST_ARM64="code-editor-server-v1.108.2-1796131757.675551788-linux-a
 CODE_EDITOR_SHA256_ARM64="158aaeb271ff263501964e90c08368ce60c0888f4202a19f4a02488da633d2ba"
 CODE_EDITOR_USER="ec2-user"
 CODE_EDITOR_PORT="8889"
+IDE_TYPE="code-editor"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/functions.sh"
@@ -92,65 +99,25 @@ configure_token_auth() {
     echo "✅ Token authentication configured"
 }
 
-configure_code_editor_settings() {
-    log_info "Configuring Code Editor settings..."
-
-    local settings_dir="/home/${CODE_EDITOR_USER}/.code-editor-server/data/User"
-    sudo -u $CODE_EDITOR_USER mkdir -p "$settings_dir"
-
-    sudo -u $CODE_EDITOR_USER tee "$settings_dir/settings.json" >/dev/null << 'EOF'
-{
-  "workbench.colorTheme": "Quiet Light",
-  "security.workspace.trust.enabled": false,
-  "workbench.startupEditor": "terminal",
-  "update.mode": "none",
-  "telemetry.telemetryLevel": "off",
-  "terminal.integrated.defaultProfile.linux": "zsh",
-  "redhat.telemetry.enabled": false,
-  "java.configuration.checkProjectSettingsExclusions": false,
-  "java.help.firstView": "none",
-  "java.help.showReleaseNotes": false,
-  "java.compile.nullAnalysis.mode": "disabled",
-  "java.recommendations.dependency.analytics.show": false
-}
-EOF
-
-    echo "✅ Code Editor settings configured"
-}
-
-install_caddy() {
-    log_info "Installing Caddy..."
-
-    retry_critical "Caddy repository" "dnf copr enable -y -q @caddy/caddy epel-9-x86_64"
-    retry_critical "Caddy" "dnf install -y -q caddy"
-    retry_critical "Caddy service" "systemctl enable --now caddy"
-
-    tee /etc/caddy/Caddyfile <<EOF
-:80 {
-  handle /* {
-    reverse_proxy 127.0.0.1:${CODE_EDITOR_PORT}
-  }
-}
-EOF
-
-    systemctl restart caddy
-    echo "✅ Caddy configured"
-}
-
 log_info "Starting AWS Code Editor setup..."
 
 sudo -u $CODE_EDITOR_USER mkdir -p /home/${CODE_EDITOR_USER}/environment
 
 install_code_editor
 configure_token_auth
-configure_code_editor_settings
+log_info "Configuring Code Editor settings..."
+write_ide_settings "$CODE_EDITOR_USER"
 configure_code_editor_service
 
 log_info "Installing extensions..."
-install_ide_extensions "/home/${CODE_EDITOR_USER}/.local/bin/code-editor-server" "$CODE_EDITOR_USER"
+install_ide_extensions "$IDE_CLI" "$CODE_EDITOR_USER"
 
-configure_default_workspace "/home/${CODE_EDITOR_USER}/.code-editor-server/data/coder.json" "$CODE_EDITOR_USER"
+configure_default_workspace "$IDE_DATA_DIR/coder.json" "$CODE_EDITOR_USER"
 
-install_caddy
+install_caddy ":80 {
+  handle /* {
+    reverse_proxy 127.0.0.1:${CODE_EDITOR_PORT}
+  }
+}"
 
 log_info "AWS Code Editor setup completed"

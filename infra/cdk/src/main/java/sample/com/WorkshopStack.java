@@ -47,20 +47,32 @@ public class WorkshopStack extends Stack {
         return template.formatted(commands);
     }
 
-    /** Policy names for the template from ../workshops.json ("policies"); empty if not migrated yet. */
-    private static List<String> loadIamPolicies(String templateType) {
+    /** The template's entry in ../workshops.json, or an empty object if it has none. */
+    private static JSONObject loadWorkshop(String templateType) {
         try {
             var workshops = new JSONObject(Files.readString(Path.of("..", "workshops.json"))).getJSONArray("workshops");
             for (int i = 0; i < workshops.length(); i++) {
                 var workshop = workshops.getJSONObject(i);
-                if (templateType.equals(workshop.getString("template")) && workshop.has("policies")) {
-                    return workshop.getJSONArray("policies").toList().stream().map(Object::toString).toList();
+                if (templateType.equals(workshop.getString("template"))) {
+                    return workshop;
                 }
             }
-            return List.of();
+            return new JSONObject();
         } catch (IOException e) {
             throw new RuntimeException("Failed to read ../workshops.json", e);
         }
+    }
+
+    /** Policy names for the template from ../workshops.json ("policies"); empty if not migrated yet. */
+    private static List<String> loadIamPolicies(JSONObject workshop) {
+        return workshop.has("policies")
+            ? workshop.getJSONArray("policies").toList().stream().map(Object::toString).toList()
+            : List.of();
+    }
+
+    /** IDE for the template from ../workshops.json ("ide": code-editor or code-server); Code Editor if unset. */
+    private static Ide.IdeType loadIdeType(JSONObject workshop) {
+        return workshop.has("ide") ? Ide.IdeType.fromScriptName(workshop.getString("ide")) : Ide.IdeType.CODE_EDITOR;
     }
 
     public WorkshopStack(final Construct scope, final String id, final StackProps props) {
@@ -102,6 +114,7 @@ public class WorkshopStack extends Stack {
             .build());
 
         // Create IDE props and get role for parallel resource creation
+        JSONObject workshop = loadWorkshop(templateType);
         IdeProps ideProps = IdeProps.builder()
             .prefix(prefix)
             .vpc(vpc.getVpc())
@@ -109,7 +122,8 @@ public class WorkshopStack extends Stack {
             .templateType(templateType)
             .workshopId(workshopId)
             .ideArch((isAiAgents || isAiAgentsAdvanced) ? Ide.IdeArch.ARM64 : Ide.IdeArch.X86_64_AMD)
-            .iamPolicies(loadIamPolicies(templateType))
+            .ideType(loadIdeType(workshop))
+            .iamPolicies(loadIamPolicies(workshop))
             // Boundary for roles created from the IDE; java-on-aws and java-on-amazon-eks create none
             .permissionsBoundary(!isJavaOnAws && !isEks)
             .build();

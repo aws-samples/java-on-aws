@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-# ide.sh open|tools|scm OUT_DIR — Code Editor screenshots of the workshop IDE (ide.mjs).
+# ide.sh open|tools|scm OUT_DIR — screenshots of the workshop IDE (ide.mjs).
 #
 # Headless Chrome renders the terminal blank with GPU acceleration, so this sets
 # "terminal.integrated.gpuAcceleration": "off" in the IDE's user settings for the
@@ -26,7 +26,8 @@ WHAT="${1:-}"; OUT="${2:-.}"
 case "$WHAT" in open|tools|scm) ;; *) sed -n 3,17p "$0" | sed 's/^# \{0,1\}//'; exit 2 ;; esac
 mkdir -p "$OUT"
 APP='~/environment/unicorn-store-spring'
-SETTINGS='~/.code-editor-server/data/User/settings.json'
+# Expanded on the IDE: the editor's settings folder from /etc/profile.d/workshop.sh
+SETTINGS='"${IDE_USER_DIR:-$HOME/.code-editor-server/data/User}/settings.json"'
 
 restore() {
     {

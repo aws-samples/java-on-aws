@@ -70,11 +70,12 @@ public class Ide extends Construct {
     }
 
     /**
-     * IDE type enum for selecting between code-server and AWS Code Editor.
+     * The browser IDE: AWS Code Editor or code-server. The script name is the bootstrap script
+     * (infra/scripts/ide/<name>.sh) and the value of "ide" in workshops.json.
      */
     public enum IdeType {
         CODE_EDITOR("code-editor"),
-        VSCODE("vscode");
+        CODE_SERVER("code-server");
 
         private final String scriptName;
 
@@ -83,6 +84,15 @@ public class Ide extends Construct {
         }
 
         public String getScriptName() { return scriptName; }
+
+        public static IdeType fromScriptName(String scriptName) {
+            for (IdeType type : values()) {
+                if (type.scriptName.equals(scriptName)) {
+                    return type;
+                }
+            }
+            throw new IllegalArgumentException("Unknown IDE type: " + scriptName);
+        }
     }
 
     public static class IdeProps {
@@ -504,7 +514,7 @@ public class Ide extends Construct {
                 .allowedMethods(AllowedMethods.ALLOW_ALL)
                 .cachePolicy(CachePolicy.CACHING_DISABLED)
                 .originRequestPolicy(OriginRequestPolicy.ALL_VIEWER)
-                .viewerProtocolPolicy(ViewerProtocolPolicy.ALLOW_ALL)
+                .viewerProtocolPolicy(ViewerProtocolPolicy.REDIRECT_TO_HTTPS)
                 .build())
             .httpVersion(HttpVersion.HTTP2)
             .build();
@@ -519,16 +529,10 @@ public class Ide extends Construct {
             .build();
         waitCondition.getNode().addDependency(ec2InstanceResource);
 
-        // Build URL based on IDE type
-        String ideUrl;
-        if (props.getIdeType() == IdeType.CODE_EDITOR) {
-            // Token-based URL for Code Editor (seamless Workshop Studio access)
-            ideUrl = "https://" + distribution.getDistributionDomainName() +
-                     "/?folder=/home/ec2-user/environment&tkn=" + getIdePassword(instanceName);
-        } else {
-            // Standard URL for code-server (password entered via login page)
-            ideUrl = "https://" + distribution.getDistributionDomainName();
-        }
+        // Token URL: Code Editor takes ?tkn= as its connection token, for code-server Caddy turns
+        // it into the session cookie (infra/scripts/ide/code-server.sh)
+        String ideUrl = "https://" + distribution.getDistributionDomainName() +
+                 "/?folder=/home/ec2-user/environment&tkn=" + getIdePassword(instanceName);
 
         // Create outputs at stack level with stable logical IDs for Workshop Studio
         var stack = software.amazon.awscdk.Stack.of(this);

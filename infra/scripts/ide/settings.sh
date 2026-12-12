@@ -1,6 +1,14 @@
 #!/bin/bash
 # =============================================================================
-# Common IDE settings - sourced by vscode.sh and code-editor.sh
+# Common IDE settings - sourced by bootstrap.sh, code-editor.sh and code-server.sh.
+# Both editors get the same user settings, extensions, default folder and Caddy setup;
+# the editor scripts add only what is specific to their editor.
+#
+# Sets, for the editor in IDE_TYPE (code-editor or code-server, default code-editor):
+#   IDE_DATA_DIR  the editor's data folder (coder.json, User/)
+#   IDE_USER_DIR  the editor's user settings folder (settings.json, tasks.json)
+#   IDE_CLI       the editor's command line (extensions; opens files from its terminals)
+# Sourcing this file only defines variables and functions.
 # =============================================================================
 
 # Extensions to install, as <id>@<version> (managed by Renovate)
@@ -12,9 +20,67 @@ EXTENSIONS_UNINSTALL="AmazonWebServices.aws-toolkit-vscode,AmazonWebServices.ama
 # Default workspace folder
 DEFAULT_WORKSPACE="/home/ec2-user/environment"
 
+case "${IDE_TYPE:-code-editor}" in
+    code-server)
+        IDE_DATA_DIR="/home/ec2-user/.local/share/code-server"
+        IDE_CLI="/opt/code-server/bin/code-server"
+        ;;
+    *)
+        IDE_DATA_DIR="/home/ec2-user/.code-editor-server/data"
+        IDE_CLI="/home/ec2-user/.local/bin/code-editor-server"
+        ;;
+esac
+IDE_USER_DIR="${IDE_DATA_DIR}/User"
+
+# User settings for both editors
+IDE_SETTINGS='{
+  "workbench.colorTheme": "Quiet Light",
+  "security.workspace.trust.enabled": false,
+  "workbench.startupEditor": "terminal",
+  "update.mode": "none",
+  "telemetry.telemetryLevel": "off",
+  "terminal.integrated.defaultProfile.linux": "zsh",
+  "redhat.telemetry.enabled": false,
+  "java.configuration.checkProjectSettingsExclusions": false,
+  "java.help.firstView": "none",
+  "java.help.showReleaseNotes": false,
+  "java.compile.nullAnalysis.mode": "disabled",
+  "java.recommendations.dependency.analytics.show": false
+}'
+
 # =============================================================================
 # Shared Functions
 # =============================================================================
+
+# Write the user settings: IDE_SETTINGS plus the editor's own keys
+# Usage: write_ide_settings <user> [extra_settings_json]
+write_ide_settings() {
+    local user="$1"
+    local extra="${2:-}"
+    [ -n "$extra" ] || extra='{}'
+
+    sudo -u "$user" mkdir -p "$IDE_USER_DIR"
+    jq -n --argjson base "$IDE_SETTINGS" --argjson extra "$extra" '$base + $extra' \
+        | sudo -u "$user" tee "$IDE_USER_DIR/settings.json" >/dev/null
+}
+
+# Install Caddy on port 80 with the given site configuration
+# Usage: install_caddy <caddyfile_content>
+install_caddy() {
+    local caddyfile="$1"
+
+    log_info "Installing Caddy..."
+    retry_critical "Caddy repository" "dnf copr enable -y -q @caddy/caddy epel-9-x86_64"
+    retry_critical "Caddy" "dnf install -y -q caddy"
+    retry_critical "Caddy service" "systemctl enable --now caddy"
+
+    printf '%s\n' "$caddyfile" > /etc/caddy/Caddyfile
+    chown root:caddy /etc/caddy/Caddyfile
+    chmod 640 /etc/caddy/Caddyfile
+
+    systemctl restart caddy
+    echo "✅ Caddy configured"
+}
 
 # Uninstall extensions using provided binary
 # Usage: uninstall_ide_extensions <binary_command> <user>

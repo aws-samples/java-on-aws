@@ -1,4 +1,4 @@
-// ide.mjs tools|scm OUT_DIR — Code Editor screenshots (run through ide.sh, which prepares
+// ide.mjs tools|scm OUT_DIR — screenshots of the workshop IDE (run through ide.sh, which prepares
 // the IDE and sets IDE_URL and WS_ACCOUNT).
 //
 //   tools  Claude Code in a fresh editor-area terminal lists the MCP tools of perf-sensor and
