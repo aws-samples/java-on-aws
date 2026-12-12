@@ -14,7 +14,7 @@ ws_begin_page 'Workshop setup' 20 'workshop-setup/index.en.md'
 
 ws_skip_block 1 'Deploying the development environment' '2. Deploy the CloudFormation stack:' 35 43 'bash' '' 'deploys workshop infrastructure in a participant-owned account'
 
-ws_skip_block 2 'Deploying the development environment' '3. Get the development environment URL and password:' 51 54 'bash' '' 'queries a participant-owned workshop stack'
+ws_skip_block 2 'Deploying the development environment' '3. Get the development environment URL:' 51 52 'bash' '' 'queries a participant-owned workshop stack'
 
 ws_end_page
 
