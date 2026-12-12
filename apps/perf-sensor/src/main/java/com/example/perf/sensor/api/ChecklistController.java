@@ -4,6 +4,8 @@ import com.example.perf.sensor.checklist.ChecklistEngine;
 import com.example.perf.sensor.checklist.ChecklistService;
 import com.example.perf.sensor.checklist.ChecklistService.ChecklistResult;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,6 +32,7 @@ import java.util.concurrent.TimeoutException;
 @RequestMapping("/api/v1")
 public class ChecklistController {
 
+    private static final Logger LOG = LoggerFactory.getLogger(ChecklistController.class);
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
     private static final int MAX_WAIT_SECONDS = 300;
     private static final int MAX_SCORE_SECONDS = 120;   // measure + 20 s of dumps take about 25 s
@@ -109,9 +112,11 @@ public class ChecklistController {
                     Thread.currentThread().interrupt();
                     return;
                 } catch (ExecutionException e) {
+                    LOG.warn("checklist for {} failed", service, e.getCause());
                     emit(out, progress, "\n");
                     out.print(json ? MAPPER.writeValueAsString(java.util.Map.of("status", "ERROR",
-                        "reason", String.valueOf(e.getCause()))) : "checklist failed: " + e.getCause() + "\n");
+                        "reason", "measurement failed (details in the sensor log)"))
+                        : "checklist failed: measurement failed (details in the sensor log)\n");
                     return;
                 }
             }

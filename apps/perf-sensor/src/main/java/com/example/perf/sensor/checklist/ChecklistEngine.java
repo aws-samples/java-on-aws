@@ -10,6 +10,8 @@ import dev.cel.common.values.NullValue;
 import dev.cel.parser.CelStandardMacro;
 import dev.cel.runtime.CelFunctionBinding;
 import dev.cel.runtime.CelRuntime;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.InputStream;
@@ -30,6 +32,8 @@ import java.util.regex.Pattern;
  * CEL has no side effects and no I/O, so the rules can only read the facts they are given.
  */
 public class ChecklistEngine {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ChecklistEngine.class);
 
     public enum Verdict { PASS, FAIL, UNKNOWN }
 
@@ -107,7 +111,8 @@ public class ChecklistEngine {
             boolean pass = Boolean.TRUE.equals(r.pass().eval(activation));
             return new Item(r.id(), r.practice(), pass ? Verdict.PASS : Verdict.FAIL, render(r.evidence(), computed));
         } catch (Exception e) {
-            return new Item(r.id(), r.practice(), Verdict.UNKNOWN, "rule error: " + e.getMessage());
+            LOG.warn("checklist rule {} failed", r.id(), e);
+            return new Item(r.id(), r.practice(), Verdict.UNKNOWN, "rule error (details in the sensor log)");
         }
     }
 
