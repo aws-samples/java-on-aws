@@ -55,7 +55,7 @@ public class Lambda extends Construct {
         super(scope, id);
 
         this.function = Function.Builder.create(this, "Function")
-            .runtime(Runtime.PYTHON_3_13)
+            .runtime(Runtime.PYTHON_3_15)
             .handler("index.lambda_handler")
             .code(Code.fromInline(loadFile(filePath)))
             .timeout(props.getTimeout())

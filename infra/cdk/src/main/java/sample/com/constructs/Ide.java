@@ -578,7 +578,7 @@ public class Ide extends Construct {
             Function passwordFunction = Function.Builder.create(this, "PasswordFunction")
                 .code(Code.fromInline(loadFile("/lambda/password-exporter.py")))
                 .handler("index.lambda_handler")
-                .runtime(Runtime.PYTHON_3_13)
+                .runtime(Runtime.PYTHON_3_15)
                 .timeout(Duration.minutes(3))
                 .functionName(prefix + "-ide-password")
                 .logGroup(Lambda.stackLogGroup(this, "PasswordFunctionLogGroup"))

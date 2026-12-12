@@ -1,10 +1,10 @@
 package sample.com.constructs;
 
-import io.github.cdklabs.cdknag.NagPackSuppression;
-import io.github.cdklabs.cdknag.NagSuppressions;
+import software.amazon.awscdk.Acknowledgment;
 import software.amazon.awscdk.CustomResource;
 import software.amazon.awscdk.Duration;
 import software.amazon.awscdk.RemovalPolicy;
+import software.amazon.awscdk.Validations;
 import software.amazon.awscdk.services.codebuild.*;
 import software.amazon.awscdk.services.dynamodb.*;
 import software.amazon.awscdk.services.events.*;
@@ -25,7 +25,7 @@ public class CodeBuild extends Construct {
 
     public static class CodeBuildProps {
         private String projectName = "workshop-setup";
-        private IBuildImage buildImage = LinuxBuildImage.AMAZON_LINUX_2_5;
+        private IBuildImage buildImage = LinuxBuildImage.AMAZON_LINUX_2023_6;
         private ComputeType computeType = ComputeType.MEDIUM;
         private Duration timeout = Duration.minutes(30);
         private Boolean privilegedMode = false;
@@ -133,12 +133,10 @@ public class CodeBuild extends Construct {
             .timeToLiveAttribute("ExpiresAt")
             .removalPolicy(RemovalPolicy.DESTROY)
             .build();
-        NagSuppressions.addResourceSuppressions(pendingBuilds, List.of(
-            new NagPackSuppression.Builder()
-                .id("AwsSolutions-DDB3")
-                .reason("The table stores short-lived CloudFormation callback state and does not require point-in-time recovery")
-                .build()
-        ));
+        Validations.of(pendingBuilds).acknowledge(Acknowledgment.builder()
+            .id("AwsSolutions-DDB3")
+            .reason("The table stores short-lived CloudFormation callback state and does not require point-in-time recovery")
+            .build());
 
         startBuildFunction.addEnvironment("PENDING_TABLE_NAME", pendingBuilds.getTableName());
         pendingBuilds.grantWriteData(startBuildFunction);

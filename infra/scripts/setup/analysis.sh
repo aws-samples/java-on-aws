@@ -127,12 +127,12 @@ if ! docker info > /dev/null 2>&1; then
 fi
 
 # Use Docker to build Lambda package with correct Python version and architecture
-# This ensures native dependencies like cffi are compiled for Lambda runtime (Python 3.13 x86_64)
-log_info "Installing dependencies with Docker (Python 3.13 x86_64)..."
+# This ensures native dependencies like cffi are compiled for Lambda runtime (Python 3.15 x86_64)
+log_info "Installing dependencies with Docker (Python 3.15 x86_64)..."
 if [[ -f "$LAMBDA_DIR/requirements.txt" ]]; then
     # Pull Lambda image first
-    log_info "Pulling AWS Lambda Python 3.13 image (this may take a minute)..."
-    if ! docker pull public.ecr.aws/lambda/python:3.13 2>&1 | grep -v "^$"; then
+    log_info "Pulling AWS Lambda Python 3.15 image (this may take a minute)..."
+    if ! docker pull public.ecr.aws/lambda/python:3.15 2>&1 | grep -v "^$"; then
         log_error "Failed to pull Lambda Docker image"
         exit 1
     fi
@@ -143,7 +143,7 @@ if [[ -f "$LAMBDA_DIR/requirements.txt" ]]; then
         --entrypoint /bin/bash \
         -v "$LAMBDA_DIR/requirements.txt:/tmp/requirements.txt:ro" \
         -v "$BUILD_DIR/package:/output" \
-        public.ecr.aws/lambda/python:3.13 \
+        public.ecr.aws/lambda/python:3.15 \
         -c "pip install -r /tmp/requirements.txt -t /output --no-cache-dir && chown -R $(id -u):$(id -g) /output" 2>&1; then
         log_error "Failed to install Lambda dependencies with Docker"
         exit 1
