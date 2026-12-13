@@ -2,9 +2,6 @@ package com.example.backoffice.trip;
 
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
-import org.springframework.ai.tool.ToolCallbackProvider;
-import org.springframework.ai.tool.method.MethodToolCallbackProvider;
-import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -17,13 +14,6 @@ public class TripTools {
 
     public TripTools(TripService service) {
         this.service = service;
-    }
-
-    @Bean
-    public ToolCallbackProvider tripToolsProvider(TripTools tripTools) {
-        return MethodToolCallbackProvider.builder()
-                .toolObjects(tripTools)
-                .build();
     }
 
     @Tool(description = "Register a new business trip. Returns trip reference for tracking.")

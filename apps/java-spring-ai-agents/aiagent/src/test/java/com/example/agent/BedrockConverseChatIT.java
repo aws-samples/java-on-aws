@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @EnabledIfEnvironmentVariable(named = "AWS_ACCESS_KEY_ID", matches = ".+")
 class BedrockConverseChatIT {
 
-    private static final String MODEL_ID = "global.anthropic.claude-sonnet-4-6";
+    private static final String MODEL_ID = "global.anthropic.claude-sonnet-5-5";
 
     private ChatClient newChatClient() {
         Region region = new DefaultAwsRegionProviderChain().getRegion();

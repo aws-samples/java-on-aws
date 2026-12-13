@@ -29,6 +29,46 @@ echo "Region: ${AWS_REGION}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+## Adding expense tools to the MCP server
+
+echo ""
+echo "## Adding expense tools to the MCP server"
+BACKOFFICE_SRC=~/environment/backoffice/src/main/java/com/example/backoffice
+
+if [ -f "${BACKOFFICE_SRC}/expense/ExpenseTools.java" ]; then
+    echo "Expense tools already exist in ~/environment/backoffice"
+else
+    echo "1. Copy the expense package"
+    cp -r "${SCRIPT_DIR}/../backoffice/expense" "${BACKOFFICE_SRC}/expense"
+    echo "2. Add ExpenseTools.java"
+    cp "${SCRIPT_DIR}/../backoffice/tools/expense/ExpenseTools.java" "${BACKOFFICE_SRC}/expense/ExpenseTools.java"
+    echo "3. Register expenseTools in BackofficeApplication.java"
+    cp "${SCRIPT_DIR}/../backoffice/tools/expense/BackofficeApplication.java" "${BACKOFFICE_SRC}/BackofficeApplication.java"
+    (cd ~/environment/backoffice && git add . && git commit -q -m "Add expense tools")
+fi
+
+echo "4. Create the DynamoDB table for expenses"
+if aws dynamodb describe-table --table-name "backoffice-expense" --region ${AWS_REGION} --no-cli-pager >/dev/null 2>&1; then
+    echo "DynamoDB table backoffice-expense already exists"
+else
+    aws dynamodb create-table \
+        --table-name "backoffice-expense" \
+        --attribute-definitions \
+            AttributeName=pk,AttributeType=S \
+            AttributeName=sk,AttributeType=S \
+            AttributeName=expenseReference,AttributeType=S \
+            AttributeName=tripReference,AttributeType=S \
+        --key-schema AttributeName=pk,KeyType=HASH AttributeName=sk,KeyType=RANGE \
+        --global-secondary-indexes \
+            "IndexName=expenseReference-index,KeySchema=[{AttributeName=expenseReference,KeyType=HASH}],Projection={ProjectionType=ALL}" \
+            "IndexName=tripReference-index,KeySchema=[{AttributeName=tripReference,KeyType=HASH}],Projection={ProjectionType=ALL}" \
+        --billing-mode PAY_PER_REQUEST \
+        --region ${AWS_REGION} \
+        --no-cli-pager
+    aws dynamodb wait table-exists --table-name "backoffice-expense" --region ${AWS_REGION}
+    echo "Table created: backoffice-expense"
+fi
+
 ## Building and pushing the container image
 
 echo ""
