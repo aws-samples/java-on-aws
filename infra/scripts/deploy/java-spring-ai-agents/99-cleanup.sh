@@ -406,11 +406,20 @@ if [[ -n "${EKS_NAMESPACE_CREATED:-}${EKS_SERVICE_ACCOUNT_CREATED:-}${EKS_POD_ID
 fi
 
 # Deterministic sample first, then MCP EKS resources.
+if [[ "${MCP_SAMPLE_CREATED:-false}" == true && -n "${MCP_SAMPLE_ID:-}" && -n "${MCP_URL:-}" ]] && \
+    ! kubectl get deployment mcpserver -n mcpserver >/dev/null 2>&1; then
+  warn "MCP server is gone; sample Unicorn ${MCP_SAMPLE_ID} stays in the workshop database, which the stack delete removes"
+  state_set MCP_SAMPLE_CREATED false
+fi
 if [[ "${MCP_SAMPLE_CREATED:-false}" == true && -n "${MCP_SAMPLE_ID:-}" && -n "${MCP_URL:-}" ]]; then
   if curl --fail-with-body -sS --connect-timeout 10 --max-time 30 -X DELETE "${MCP_URL}/unicorns/${MCP_SAMPLE_ID}" >/dev/null; then
     sample_status=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 10 --max-time 30 \
       "${MCP_URL}/unicorns/${MCP_SAMPLE_ID}" || true)
-    [[ "${sample_status}" == 404 ]] || record_failure "Suite sample Unicorn ${MCP_SAMPLE_ID} is still retrievable after deletion (HTTP ${sample_status:-000})"
+    if [[ "${sample_status}" == 404 ]]; then
+      state_set MCP_SAMPLE_CREATED false
+    else
+      record_failure "Suite sample Unicorn ${MCP_SAMPLE_ID} is still retrievable after deletion (HTTP ${sample_status:-000})"
+    fi
   else
     record_failure "Could not delete suite sample Unicorn ${MCP_SAMPLE_ID}"
   fi
@@ -423,8 +432,12 @@ fi
 # Cognito ownership-aware cleanup.
 if [[ -n "${COGNITO_USER_POOL_ID:-}" ]]; then
   if [[ "${COGNITO_POOL_CREATED:-false}" == true ]]; then
-    aws_cli cognito-idp delete-user-pool --user-pool-id "${COGNITO_USER_POOL_ID}" >/dev/null 2>&1 || \
+    if aws_cli cognito-idp delete-user-pool --user-pool-id "${COGNITO_USER_POOL_ID}" >/dev/null 2>&1 || \
+        ! probe_aws_resource aws_cli cognito-idp describe-user-pool --user-pool-id "${COGNITO_USER_POOL_ID}"; then
+      state_set COGNITO_POOL_CREATED false
+    else
       record_failure "Could not delete suite-owned Cognito user pool ${COGNITO_USER_POOL_ID}"
+    fi
   else
     IFS=',' read -r -a created_users <<<"${COGNITO_CREATED_USERS:-}"
     for user in "${created_users[@]}"; do
@@ -458,8 +471,13 @@ if [[ -n "${BEDROCK_LOGGING_ORIGINAL_B64:-}" ]]; then
   fi
 fi
 if [[ "${BEDROCK_LOG_GROUP_CREATED:-false}" == true && -n "${BEDROCK_LOG_GROUP:-}" ]]; then
-  aws_cli logs delete-log-group --log-group-name "${BEDROCK_LOG_GROUP}" >/dev/null 2>&1 || \
+  if aws_cli logs delete-log-group --log-group-name "${BEDROCK_LOG_GROUP}" >/dev/null 2>&1 || \
+      [[ "$(aws_cli logs describe-log-groups --log-group-name-prefix "${BEDROCK_LOG_GROUP}" \
+        --query "length(logGroups[?logGroupName=='${BEDROCK_LOG_GROUP}'])" --output text 2>/dev/null)" == 0 ]]; then
+    state_set BEDROCK_LOG_GROUP_CREATED false
+  else
     record_failure "Could not delete suite-owned Bedrock log group ${BEDROCK_LOG_GROUP}"
+  fi
 fi
 
 verify_aws_absent() {
