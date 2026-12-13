@@ -110,7 +110,7 @@ jq -e '.containerPort == 8080 and .awsLogsConfiguration != null and ((.secrets /
 SVC_HOST=$(aws_cli ecs describe-express-gateway-service --service-arn "${AI_SERVICE_ARN}" \
   --query 'service.activeConfigurations[0].ingressPaths[0].endpoint' --output text)
 is_none "${SVC_HOST}" && die "ECS Express endpoint is unavailable"
-AIAGENT_ENDPOINT="https://${SVC_HOST}"
+AIAGENT_ENDPOINT="https://${SVC_HOST#https://}"
 wait_for_http_status "ECS AI-agent health" "${AIAGENT_ENDPOINT}/actuator/health" '^(200)$' 30 10
 state_set ECS_SERVICE_ARN "${AI_SERVICE_ARN}"
 state_set ECS_IMAGE_URI "${IMAGE}"
