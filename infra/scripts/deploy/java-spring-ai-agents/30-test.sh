@@ -61,7 +61,7 @@ else
   TOKEN="${ID_TOKEN}"
   INVOKE_URL="${AIAGENT_ENDPOINT%/}/invocations"
   health_attempts=1
-  [[ "${TARGET}" == lambda ]] && health_attempts=3
+  [[ "${TARGET}" == lambda ]] && health_attempts=6
   for ((attempt=1; attempt<=health_attempts; attempt++)); do
     if HEALTH=$(curl --fail-with-body -sS --connect-timeout 10 --max-time 30 \
         "${AIAGENT_ENDPOINT%/}/actuator/health"); then
@@ -69,10 +69,11 @@ else
     else
       curl_status=$?
     fi
-    ((curl_status == 28)) || exit "${curl_status}"
-    ((attempt < health_attempts)) || die "Lambda health check timed out after ${health_attempts} attempts"
-    warn "Lambda health check timed out (${attempt}/${health_attempts}); retrying in 5 seconds"
-    sleep 5
+    # 28: timeout; 22: HTTP error such as the 503 of a cold start whose init phase ran out
+    ((curl_status == 28 || curl_status == 22)) || exit "${curl_status}"
+    ((attempt < health_attempts)) || die "Lambda health check failed after ${health_attempts} attempts"
+    warn "Lambda health check failed (curl ${curl_status}, ${attempt}/${health_attempts}); retrying in 10 seconds"
+    sleep 10
   done
   [[ "$(jq -r '.status // empty' <<<"${HEALTH}")" == UP ]] || die "Health endpoint did not report UP"
 fi
