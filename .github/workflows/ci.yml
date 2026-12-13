@@ -27,7 +27,9 @@ jobs:
       matrix:
         include:
           - app: apps/ai-jvm-analyzer
+          # The generated contextLoads test needs the workshop database.
           - app: apps/aiagent
+            skipTests: true
           - app: apps/aiagent-agentcore/aiagent
           - app: apps/aiagent-agentcore/backoffice/trip
           - app: apps/aiagent-agentcore/currency

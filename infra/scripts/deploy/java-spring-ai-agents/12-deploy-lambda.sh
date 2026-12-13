@@ -1,4 +1,15 @@
 #!/usr/bin/env bash
+# Deploys the AI agent to AWS Lambda the way the "AWS Lambda" deploy page does: writes run.sh,
+# packages ~/environment/aiagent with Maven, zips the JAR and run.sh in target/, uploads the zip to
+# the workshop bucket, writes target/env-vars.json (mode 600, deleted after use), finds or creates
+# the aiagent-lambda-sg security group, creates or updates the aiagent function and its function
+# URL and permissions, and waits for HTTP 200 on the function URL.
+# Arguments: none.
+# Side effects: writes ~/environment/aiagent/run.sh and target/, uploads
+# s3://<workshop bucket>/lambda/aiagent-deployment.zip (an existing object is copied aside first),
+# may create the aiagent-lambda-sg security group (tagged suite=java-spring-ai-agents-suite),
+# creates or updates the Lambda function, its URL and resource policy, and records ownership in the
+# suite state file for 99-cleanup.sh.
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=_suite-lib.sh
@@ -13,21 +24,24 @@ require_state MCP_URL COGNITO_ISSUER_URI DB_PARAMETER_NAME DB_SECRET_ID
 require_workshop_role aiagent-lambda-role
 [[ -f "${AIAGENT_DIR}/pom.xml" ]] || die "AI-agent source not found. Run 01-setup.sh first."
 
-tmp_dir=$(mktemp -d "${WORK_DIR}/lambda.XXXXXX")
-trap 'rm -rf "${tmp_dir}"' EXIT
-cat > "${AIAGENT_DIR}/run.sh" <<'EOF'
-#!/usr/bin/env bash
-exec java -jar agent-0.0.1-SNAPSHOT.jar
+# Building and deploying the AI Agent, steps 1-3
+cat > "${AIAGENT_DIR}/run.sh" << 'EOF'
+#!/bin/bash
+java -jar agent-0.0.1-SNAPSHOT.jar
 EOF
+
 chmod +x "${AIAGENT_DIR}/run.sh"
 MVN_LOG="${SUITE_LOG_DIR}/lambda-mvn-package.log"
 log "Packaging aiagent for Lambda (full log: ${MVN_LOG})"
 (cd "${AIAGENT_DIR}" && mvn -ntp clean package -DskipTests) >>"${MVN_LOG}" 2>&1 \
   || { warn "mvn package failed — last 40 lines of ${MVN_LOG}:"; tail -n 40 "${MVN_LOG}" >&2; die "Lambda mvn package failed"; }
-cp "${AIAGENT_DIR}/target/agent-0.0.1-SNAPSHOT.jar" "${AIAGENT_DIR}/run.sh" "${tmp_dir}/"
-(cd "${tmp_dir}" && zip -q aiagent-deployment.zip agent-0.0.1-SNAPSHOT.jar run.sh)
+TARGET_DIR="${AIAGENT_DIR}/target"
+ENV_FILE="${TARGET_DIR}/env-vars.json"
+trap 'rm -f "${ENV_FILE}"' EXIT
+(cd "${TARGET_DIR}" && cp ../run.sh . && zip -q -r aiagent-deployment.zip agent-0.0.1-SNAPSHOT.jar run.sh)
 
-WORKSHOP_BUCKET=$(aws_cli ssm get-parameter --name workshop-bucket-name --query 'Parameter.Value' --output text)
+WORKSHOP_BUCKET=$(aws_cli ssm get-parameter --name workshop-bucket-name \
+  --query 'Parameter.Value' --output text)
 S3_KEY="lambda/aiagent-deployment.zip"
 if [[ -z "${LAMBDA_PACKAGE_PREEXISTED:-}" ]]; then
   if aws_cli s3api head-object --bucket "${WORKSHOP_BUCKET}" --key "${S3_KEY}" >/dev/null 2>&1; then
@@ -40,23 +54,30 @@ if [[ -z "${LAMBDA_PACKAGE_PREEXISTED:-}" ]]; then
     state_set LAMBDA_PACKAGE_PREEXISTED false
   fi
 fi
-aws_cli s3 cp "${tmp_dir}/aiagent-deployment.zip" "s3://${WORKSHOP_BUCKET}/${S3_KEY}" --only-show-errors
+aws_cli s3 cp "${TARGET_DIR}/aiagent-deployment.zip" "s3://${WORKSHOP_BUCKET}/${S3_KEY}" --only-show-errors
 state_set LAMBDA_S3_KEY "${S3_KEY}"
 state_set LAMBDA_PACKAGE_UPLOADED true
 
 ROLE_ARN=$(aws_cli iam get-role --role-name aiagent-lambda-role --query 'Role.Arn' --output text)
-VPC_ID=$(aws_cli ssm get-parameter --name workshop-vpc-id --query 'Parameter.Value' --output text 2>/dev/null || true)
-if is_none "${VPC_ID}"; then
-  VPC_ID=$(aws_cli ec2 describe-vpcs --filters Name=tag:Name,Values=workshop-vpc --query 'Vpcs[0].VpcId' --output text)
-fi
-SUBNET_JSON=$(aws_cli ec2 describe-subnets --filters "Name=vpc-id,Values=${VPC_ID}" "Name=tag:aws-cdk:subnet-type,Values=Private" \
-  --query 'Subnets[*].SubnetId' --output json)
-[[ "$(jq length <<<"${SUBNET_JSON}")" -gt 0 ]] || die "No private subnets found in ${VPC_ID}"
-SG_ID=$(aws_cli ec2 describe-security-groups --filters "Name=vpc-id,Values=${VPC_ID}" "Name=group-name,Values=aiagent-lambda-sg" \
-  --query 'SecurityGroups[0].GroupId' --output text)
+VPC_ID=$(aws_cli ec2 describe-vpcs --filters "Name=tag:Name,Values=workshop-vpc" \
+  --query 'Vpcs[0].VpcId' --output text)
+is_none "${VPC_ID}" && die "VPC workshop-vpc was not found"
+SUBNET_IDS=$(aws_cli ec2 describe-subnets \
+  --filters "Name=vpc-id,Values=${VPC_ID}" "Name=tag:Name,Values=*PrivateSubnet*" \
+  --query 'Subnets[*].SubnetId' \
+  --output text | tr '\t' ',')
+[[ -n "${SUBNET_IDS}" ]] || die "No private subnets found in ${VPC_ID}"
+SG_ID=$(aws_cli ec2 describe-security-groups \
+  --filters "Name=vpc-id,Values=${VPC_ID}" "Name=group-name,Values=aiagent-lambda-sg" \
+  --query 'SecurityGroups[0].GroupId' \
+  --output text)
 if is_none "${SG_ID}"; then
-  SG_ID=$(aws_cli ec2 create-security-group --group-name aiagent-lambda-sg \
-    --description "AI Agent Lambda security group managed by ${SUITE_OWNER}" --vpc-id "${VPC_ID}" --query GroupId --output text)
+  SG_ID=$(aws_cli ec2 create-security-group \
+    --group-name aiagent-lambda-sg \
+    --description "Security group for AI Agent Lambda function" \
+    --vpc-id "${VPC_ID}" \
+    --query 'GroupId' \
+    --output text)
   aws_cli ec2 create-tags --resources "${SG_ID}" --tags "Key=suite,Value=${SUITE_OWNER}" >/dev/null
   state_set LAMBDA_SG_CREATED true
 else
@@ -64,17 +85,18 @@ else
 fi
 state_set LAMBDA_SG_ID "${SG_ID}"
 
+# Step 4: the page's env-vars.json, written with jq, readable only by the owner
 DB_URL=$(aws_cli ssm get-parameter --name "${DB_PARAMETER_NAME}" --query Parameter.Value --output text)
 DB_JSON=$(aws_cli secretsmanager get-secret-value --secret-id "${DB_SECRET_ID}" --query SecretString --output text)
 DB_USER=$(jq -r .username <<<"${DB_JSON}")
 DB_PASS=$(jq -r .password <<<"${DB_JSON}")
-ENV_FILE="${tmp_dir}/environment.json"
+touch "${ENV_FILE}"
+chmod 600 "${ENV_FILE}"
 jq -n --arg db_url "${DB_URL}" --arg db_user "${DB_USER}" --arg db_pass "${DB_PASS}" \
   --arg mcp "${MCP_URL}" --arg issuer "${COGNITO_ISSUER_URI}" \
   '{Variables:{PORT:"8080",AWS_LWA_ENABLE_COMPRESSION:"false",SPRING_PROFILES_ACTIVE:"lambda",AWS_LAMBDA_EXEC_WRAPPER:"/opt/bootstrap",AWS_LWA_INVOKE_MODE:"response_stream",SPRING_DATASOURCE_URL:$db_url,SPRING_DATASOURCE_USERNAME:$db_user,SPRING_DATASOURCE_PASSWORD:$db_pass,SPRING_AI_MCP_CLIENT_STREAMABLEHTTP_CONNECTIONS_SERVER1_URL:$mcp,SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI:$issuer}}' > "${ENV_FILE}"
-chmod 600 "${ENV_FILE}"
 unset DB_JSON DB_USER DB_PASS
-VPC_CONFIG=$(jq -nc --argjson subnets "${SUBNET_JSON}" --arg sg "${SG_ID}" '{SubnetIds:$subnets,SecurityGroupIds:[$sg]}')
+VPC_CONFIG="SubnetIds=${SUBNET_IDS},SecurityGroupIds=${SG_ID}"
 LAYER_ARN="arn:aws:lambda:${AWS_REGION}:753240598075:layer:LambdaAdapterLayerX86:25"
 
 if aws_cli lambda get-function --function-name aiagent >/dev/null 2>&1; then
@@ -98,6 +120,7 @@ else
   state_set LAMBDA_CREATED true
   aws_cli lambda wait function-active-v2 --function-name aiagent
 fi
+rm -f "${ENV_FILE}"
 
 CORS='AllowOrigins=*,AllowMethods=*,AllowHeaders=date,keep-alive,x-custom-header,content-type,ExposeHeaders=date,keep-alive,MaxAge=86400'
 if URL_CONFIG=$(aws_cli lambda get-function-url-config --function-name aiagent 2>/dev/null); then
@@ -123,8 +146,9 @@ if ! jq -e '.Statement[]? | select(.Sid == "FunctionURLPublicInvoke")' >/dev/nul
   state_set LAMBDA_PERMISSION_INVOKE_CREATED true
 fi
 
+# Testing the AI Agent
 AIAGENT_ENDPOINT=$(aws_cli lambda get-function-url-config --function-name aiagent --query FunctionUrl --output text)
-wait_for_http_status "Lambda AI-agent" "${AIAGENT_ENDPOINT}" '^(200)$' 30 10
+wait_for_http_status "Lambda AI-agent" "${AIAGENT_ENDPOINT}" '^(200)$' 40 15
 state_set ACTIVE_TARGET lambda
 state_set LAMBDA_ENDPOINT "${AIAGENT_ENDPOINT%/}"
 state_set AIAGENT_ENDPOINT "${AIAGENT_ENDPOINT%/}"

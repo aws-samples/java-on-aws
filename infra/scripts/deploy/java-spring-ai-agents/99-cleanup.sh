@@ -1,4 +1,15 @@
 #!/usr/bin/env bash
+# Undoes what the deployment suite (00-30) changed, using the ownership state it recorded in
+# ~/environment/.java-spring-ai-agents-suite.env: deletes resources the suite created and
+# restores the recorded configuration of resources that existed before it ran.
+# Arguments: [--apply]. Without --apply the script prints the plan and changes nothing.
+# Side effects with --apply: deletes or restores the tracked AgentCore Runtime and its log
+# group, the suite's UI distribution, OAI and bucket, the Lambda function (and its log group
+# when the suite created it), its package and security group, the ECS primary container and
+# deployment configuration, EKS manifests, namespaces and Pod Identity associations,
+# Cognito pool, client and users, and the Bedrock model invocation logging configuration.
+# Every wait is bounded. It verifies the result and clears the state file only when nothing
+# failed; otherwise it lists the failures, keeps the state and exits 1.
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=_suite-lib.sh
@@ -21,9 +32,13 @@ print_plan() {
 Cleanup plan for account ${ACCOUNT_ID}, Region ${AWS_REGION}:
 - Restore or remove the deployed AI-agent target resources tracked in ${STATE_FILE}.
 - Remove suite-owned EKS AI-agent and MCP manifests; namespaces and Pod Identity associations only when the suite created them.
-- Restore the precreated ECS service configuration; never delete the ECS service or cluster.
+- Restore the precreated ECS service configuration and check that the restored image has a linux/amd64
+  build; never delete the ECS service or cluster.
 - Restore a preexisting Lambda from its published backup, or delete the function only if this suite created it.
-- Delete only the suite-specific AgentCore Runtime/UI resources tracked as suite-created.
+- Delete only the suite-specific AgentCore Runtime/UI resources tracked as suite-created, waiting
+  (bounded) until the Runtime and the CloudFront distribution are gone before their log group and OAI.
+- Delete /aws/lambda/aiagent only when this suite created the Lambda function, and delete the suite's
+  Lambda security group after its network interfaces are released (bounded wait).
 - Remove the deterministic sample Unicorn only if this suite created it.
 - Restore existing Cognito client settings/users, or delete the pool only if this suite created it.
 - Restore the previous Bedrock model invocation logging configuration.
@@ -49,6 +64,16 @@ record_failure() {
   cleanup_failures+=("$1")
   warn "$1"
 }
+on_cleanup_error() {
+  local status=$? line="$1" failure
+  ((BASH_SUBSHELL == 0)) || exit "${status}"
+  warn "Cleanup stopped at line ${line} (exit ${status}); ownership state in ${STATE_FILE} was preserved. Fix the cause and rerun 99-cleanup.sh --apply."
+  for failure in ${cleanup_failures[@]+"${cleanup_failures[@]}"}; do
+    printf '  - %s\n' "${failure}" >&2
+  done
+  exit 1
+}
+trap 'on_cleanup_error ${LINENO}' ERR
 
 AWS_PROBE_OUTPUT=""
 probe_aws_resource() {
@@ -148,32 +173,67 @@ delete_k8s_app() {
 }
 
 # AgentCore UI and Runtime
-if [[ -n "${AGENTCORE_DISTRIBUTION_ID:-}" && "${AGENTCORE_DISTRIBUTION_CREATED:-false}" == true ]] && \
-  aws_cli cloudfront get-distribution --id "${AGENTCORE_DISTRIBUTION_ID}" >/dev/null 2>&1; then
+distribution_deployed() {
+  [[ "$(aws_cli cloudfront get-distribution --id "$1" --query Distribution.Status --output text 2>/dev/null)" == Deployed ]]
+}
+# wait_until <attempts> <interval-seconds> <cmd...>: runs cmd until it succeeds, at most attempts times.
+wait_until() {
+  local attempts="$1" interval="$2" i
+  shift 2
+  for ((i=1; i<=attempts; i++)); do
+    "$@" && return 0
+    ((i == attempts)) || sleep "${interval}"
+  done
+  return 1
+}
+distribution_status=1
+if [[ -n "${AGENTCORE_DISTRIBUTION_ID:-}" && "${AGENTCORE_DISTRIBUTION_CREATED:-false}" == true ]]; then
+  distribution_status=0
+  probe_aws_resource_with_retry 3 5 aws_cli cloudfront get-distribution-config --id "${AGENTCORE_DISTRIBUTION_ID}" || distribution_status=$?
+  [[ "${distribution_status}" != 2 ]] || \
+    record_failure "Could not read suite-owned CloudFront distribution ${AGENTCORE_DISTRIBUTION_ID}: ${AWS_PROBE_OUTPUT}"
+fi
+if [[ "${distribution_status}" == 0 ]]; then
   cf_file=$(mktemp "${WORK_DIR}/cf-delete.XXXXXX")
-  aws_cli cloudfront get-distribution-config --id "${AGENTCORE_DISTRIBUTION_ID}" > "${cf_file}"
-  etag=$(jq -r .ETag "${cf_file}")
+  printf '%s\n' "${AWS_PROBE_OUTPUT}" > "${cf_file}"
+  distribution_disabled=true
   if [[ "$(jq -r .DistributionConfig.Enabled "${cf_file}")" == true ]]; then
     jq '.DistributionConfig | .Enabled=false' "${cf_file}" > "${cf_file}.disabled"
-    aws_cli cloudfront update-distribution --id "${AGENTCORE_DISTRIBUTION_ID}" --if-match "${etag}" \
-      --distribution-config "file://${cf_file}.disabled" >/dev/null
+    aws_cli cloudfront update-distribution --id "${AGENTCORE_DISTRIBUTION_ID}" --if-match "$(jq -r .ETag "${cf_file}")" \
+      --distribution-config "file://${cf_file}.disabled" >/dev/null || {
+      distribution_disabled=false
+      record_failure "Could not disable suite-owned CloudFront distribution ${AGENTCORE_DISTRIBUTION_ID}"
+    }
   fi
-  status=""
-  for i in {1..80}; do
-    status=$(aws_cli cloudfront get-distribution --id "${AGENTCORE_DISTRIBUTION_ID}" --query Distribution.Status --output text 2>/dev/null || true)
-    [[ "${status}" == Deployed ]] && break
-    ((i == 80)) || sleep 15
-  done
-  [[ "${status}" == Deployed ]] || die "CloudFront distribution did not become deletable"
-  etag=$(aws_cli cloudfront get-distribution-config --id "${AGENTCORE_DISTRIBUTION_ID}" --query ETag --output text)
-  aws_cli cloudfront delete-distribution --id "${AGENTCORE_DISTRIBUTION_ID}" --if-match "${etag}"
+  if [[ "${distribution_disabled}" == true ]]; then
+    if ! wait_until 80 15 distribution_deployed "${AGENTCORE_DISTRIBUTION_ID}"; then
+      record_failure "CloudFront distribution ${AGENTCORE_DISTRIBUTION_ID} was not Deployed after 20 minutes; it cannot be deleted yet"
+    elif ! etag=$(aws_cli cloudfront get-distribution-config --id "${AGENTCORE_DISTRIBUTION_ID}" --query ETag --output text) || \
+      ! aws_cli cloudfront delete-distribution --id "${AGENTCORE_DISTRIBUTION_ID}" --if-match "${etag}"; then
+      record_failure "Could not delete suite-owned CloudFront distribution ${AGENTCORE_DISTRIBUTION_ID}"
+    fi
+  fi
   rm -f "${cf_file}" "${cf_file}.disabled"
 fi
 
-if [[ -n "${AGENTCORE_RUNTIME_ID:-}" && "${AGENTCORE_RUNTIME_CREATED:-false}" == true ]]; then
-  aws_cli bedrock-agentcore-control delete-agent-runtime --agent-runtime-id "${AGENTCORE_RUNTIME_ID}" >/dev/null
+agentcore_runtime_absent() {
+  local probe_status=0
+  probe_aws_resource aws_cli bedrock-agentcore-control get-agent-runtime --agent-runtime-id "$1" || probe_status=$?
+  [[ "${probe_status}" == 1 ]]
+}
+runtime_gone=true
+if [[ -n "${AGENTCORE_RUNTIME_ID:-}" && "${AGENTCORE_RUNTIME_CREATED:-false}" == true ]] && \
+  ! agentcore_runtime_absent "${AGENTCORE_RUNTIME_ID}"; then
+  runtime_gone=false
+  if ! aws_cli bedrock-agentcore-control delete-agent-runtime --agent-runtime-id "${AGENTCORE_RUNTIME_ID}" >/dev/null; then
+    record_failure "Could not delete suite-owned AgentCore Runtime ${AGENTCORE_RUNTIME_ID}"
+  elif wait_until 40 15 agentcore_runtime_absent "${AGENTCORE_RUNTIME_ID}"; then
+    runtime_gone=true
+  else
+    record_failure "AgentCore Runtime ${AGENTCORE_RUNTIME_ID} was still present after 10 minutes"
+  fi
 fi
-if [[ -n "${AGENTCORE_LOG_GROUP:-}" ]]; then
+if [[ -n "${AGENTCORE_LOG_GROUP:-}" && "${runtime_gone}" == true ]]; then
   if aws_cli logs describe-log-groups --log-group-name-prefix "${AGENTCORE_LOG_GROUP}" \
     --query "logGroups[?logGroupName=='${AGENTCORE_LOG_GROUP}'].logGroupName | [0]" --output text | grep -qx "${AGENTCORE_LOG_GROUP}"; then
     aws_cli logs delete-log-group --log-group-name "${AGENTCORE_LOG_GROUP}" >/dev/null 2>&1 || \
@@ -181,17 +241,23 @@ if [[ -n "${AGENTCORE_LOG_GROUP:-}" ]]; then
   fi
 fi
 
-if [[ -n "${AGENTCORE_UI_BUCKET:-}" && "${AGENTCORE_UI_BUCKET_CREATED:-false}" == true ]]; then
+if [[ -n "${AGENTCORE_UI_BUCKET:-}" && "${AGENTCORE_UI_BUCKET_CREATED:-false}" == true ]] && \
+  aws_cli s3api head-bucket --bucket "${AGENTCORE_UI_BUCKET}" >/dev/null 2>&1; then
   aws_cli s3 rm "s3://${AGENTCORE_UI_BUCKET}" --recursive --only-show-errors || \
     record_failure "Could not empty suite-owned AgentCore UI bucket ${AGENTCORE_UI_BUCKET}"
   aws_cli s3api delete-bucket --bucket "${AGENTCORE_UI_BUCKET}" || \
     record_failure "Could not delete suite-owned AgentCore UI bucket ${AGENTCORE_UI_BUCKET}"
 fi
+oai_deleted() {
+  local probe_status=0
+  probe_aws_resource aws_cli cloudfront get-cloud-front-origin-access-identity-config --id "$1" --query ETag --output text || probe_status=$?
+  [[ "${probe_status}" == 1 ]] && return 0
+  [[ "${probe_status}" == 0 ]] || return 1
+  aws_cli cloudfront delete-cloud-front-origin-access-identity --id "$1" --if-match "${AWS_PROBE_OUTPUT}" >/dev/null 2>&1
+}
 if [[ -n "${AGENTCORE_OAI_ID:-}" && "${AGENTCORE_OAI_CREATED:-false}" == true ]]; then
-  if oai_etag=$(aws_cli cloudfront get-cloud-front-origin-access-identity-config --id "${AGENTCORE_OAI_ID}" --query ETag --output text 2>/dev/null); then
-    aws_cli cloudfront delete-cloud-front-origin-access-identity --id "${AGENTCORE_OAI_ID}" --if-match "${oai_etag}" || \
-      record_failure "Could not delete suite-owned CloudFront OAI ${AGENTCORE_OAI_ID}"
-  fi
+  wait_until 20 15 oai_deleted "${AGENTCORE_OAI_ID}" || \
+    record_failure "Could not delete suite-owned CloudFront OAI ${AGENTCORE_OAI_ID} within 5 minutes"
 fi
 
 # Lambda restore/delete, URL permissions, package, and suite-created security group.
@@ -209,7 +275,11 @@ if [[ -n "${LAMBDA_CREATED:-}${LAMBDA_BACKUP_VERSION:-}${LAMBDA_URL_CREATED:-}${
 fi
 if [[ "${lambda_cleanup_status}" == 0 ]]; then
   if [[ "${LAMBDA_CREATED:-false}" == true ]]; then
-    aws_cli lambda delete-function --function-name aiagent
+    if aws_cli lambda delete-function --function-name aiagent; then
+      lambda_cleanup_status=1
+    else
+      record_failure "Could not delete suite-owned Lambda function aiagent"
+    fi
   elif [[ -n "${LAMBDA_BACKUP_VERSION:-}" ]]; then
     restore_dir=$(mktemp -d "${WORK_DIR}/lambda-restore.XXXXXX")
     chmod 700 "${restore_dir}"
@@ -242,6 +312,13 @@ if [[ "${lambda_cleanup_status}" == 0 ]]; then
     fi
   fi
 fi
+if [[ "${LAMBDA_CREATED:-false}" == true && "${lambda_cleanup_status}" == 1 ]]; then
+  if aws_cli logs describe-log-groups --log-group-name-prefix /aws/lambda/aiagent \
+    --query "logGroups[?logGroupName=='/aws/lambda/aiagent'].logGroupName | [0]" --output text | grep -qx /aws/lambda/aiagent; then
+    aws_cli logs delete-log-group --log-group-name /aws/lambda/aiagent >/dev/null 2>&1 || \
+      record_failure "Could not delete the log group /aws/lambda/aiagent of the suite-owned Lambda function"
+  fi
+fi
 if [[ "${LAMBDA_CREATED:-false}" != true && "${lambda_cleanup_status}" == 0 ]]; then
   if [[ "${LAMBDA_URL_CREATED:-false}" == true ]]; then
     aws_cli lambda delete-function-url-config --function-name aiagent >/dev/null 2>&1 || \
@@ -272,16 +349,27 @@ if [[ "${LAMBDA_PACKAGE_UPLOADED:-false}" == true && -n "${LAMBDA_S3_KEY:-}" ]];
     aws_cli s3 rm "s3://${workshop_bucket}/${LAMBDA_S3_KEY}" --only-show-errors
   fi
 fi
+security_group_enis() {
+  aws_cli ec2 describe-network-interfaces --filters "Name=group-id,Values=$1" \
+    --query 'NetworkInterfaces[].NetworkInterfaceId' --output text
+}
+security_group_unused() {
+  local enis
+  enis=$(security_group_enis "$1") || return 1
+  [[ -z "${enis}" || "${enis}" == None ]]
+}
 if [[ "${LAMBDA_SG_CREATED:-false}" == true && -n "${LAMBDA_SG_ID:-}" ]]; then
-  sg_deleted=false
-  for i in {1..20}; do
-    if aws_cli ec2 delete-security-group --group-id "${LAMBDA_SG_ID}" >/dev/null 2>&1; then
-      sg_deleted=true
-      break
+  sg_status=0
+  probe_aws_resource aws_cli ec2 describe-security-groups --group-ids "${LAMBDA_SG_ID}" || sg_status=$?
+  if [[ "${sg_status}" == 2 ]]; then
+    record_failure "Could not read suite-owned Lambda security group ${LAMBDA_SG_ID}: ${AWS_PROBE_OUTPUT}"
+  elif [[ "${sg_status}" == 0 ]]; then
+    if ! wait_until 80 15 security_group_unused "${LAMBDA_SG_ID}"; then
+      record_failure "Network interfaces still use suite-owned Lambda security group ${LAMBDA_SG_ID} after 20 minutes: $(security_group_enis "${LAMBDA_SG_ID}" 2>&1 | tr '\t' ' ')"
+    elif ! aws_cli ec2 delete-security-group --group-id "${LAMBDA_SG_ID}" >/dev/null; then
+      record_failure "Could not delete suite-owned Lambda security group ${LAMBDA_SG_ID}"
     fi
-    ((i == 20)) || sleep 15
-  done
-  [[ "${sg_deleted}" == true ]] || record_failure "Could not delete suite-owned Lambda security group ${LAMBDA_SG_ID}"
+  fi
 fi
 
 # Restore the precreated ECS service rather than deleting it.
@@ -484,6 +572,38 @@ ingress|${service_account}|${prefix}_INGRESS_BACKUP_PATH
 EOF
 }
 
+# ecr_image_architectures <image>: prints the CPU architectures an image in this account's ECR
+# is built for. Returns 2 for an image outside this account's ECR, 1 when it cannot be read.
+ecr_image_architectures() {
+  local image="$1" registry="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/" rest repository image_id manifest config_digest url
+  [[ "${image}" == "${registry}"* ]] || return 2
+  rest="${image#"${registry}"}"
+  if [[ "${rest}" == *@* ]]; then
+    repository="${rest%%@*}"
+    image_id="imageDigest=${rest#*@}"
+  elif [[ "${rest}" == *:* ]]; then
+    repository="${rest%%:*}"
+    image_id="imageTag=${rest#*:}"
+  else
+    repository="${rest}"
+    image_id="imageTag=latest"
+  fi
+  manifest=$(aws_cli ecr batch-get-image --repository-name "${repository}" --image-ids "${image_id}" \
+    --accepted-media-types application/vnd.oci.image.index.v1+json application/vnd.docker.distribution.manifest.list.v2+json \
+      application/vnd.oci.image.manifest.v1+json application/vnd.docker.distribution.manifest.v2+json \
+    --query 'images[0].imageManifest' --output text 2>/dev/null) || return 1
+  [[ -n "${manifest}" && "${manifest}" != None ]] || return 1
+  if jq -e '.manifests' >/dev/null 2>&1 <<<"${manifest}"; then
+    jq -r '.manifests[].platform.architecture // empty | select(. != "unknown")' <<<"${manifest}"
+    return 0
+  fi
+  config_digest=$(jq -r '.config.digest // empty' <<<"${manifest}")
+  [[ -n "${config_digest}" ]] || return 1
+  url=$(aws_cli ecr get-download-url-for-layer --repository-name "${repository}" --layer-digest "${config_digest}" \
+    --query downloadUrl --output text 2>/dev/null) || return 1
+  curl --fail -sS --max-time 60 "${url}" 2>/dev/null | jq -r '.architecture // empty' || return 1
+}
+
 verify_ecs_restore() {
   [[ -n "${ECS_SERVICE_ARN:-}" ]] || return 0
   local snapshot_path="${ECS_ORIGINAL_PRIMARY_CONTAINER_PATH:-}" expected_primary actual_primary expected_deployment actual_deployment
@@ -502,6 +622,14 @@ verify_ecs_restore() {
   done
   [[ "${actual_primary}" == "${expected_primary}" ]] || \
     record_failure "Verification failed: ECS primary container does not match ${snapshot_path}"
+  local restored_image architectures arch_status=0
+  restored_image=$(jq -r '.image' "${snapshot_path}")
+  architectures=$(ecr_image_architectures "${restored_image}") || arch_status=$?
+  if [[ "${arch_status}" == 1 ]]; then
+    record_failure "Verification failed: could not read the architecture of the restored ECS image ${restored_image}"
+  elif [[ "${arch_status}" == 0 ]] && ! grep -qx amd64 <<<"${architectures}"; then
+    record_failure "Verification failed: restored ECS image ${restored_image} has no linux/amd64 build (found: ${architectures:-none}); ECS runs x86_64 tasks"
+  fi
   if [[ -n "${ECS_ORIGINAL_DEPLOYMENT_CONFIG_B64:-}" ]]; then
     expected_deployment=$(decode_b64 "${ECS_ORIGINAL_DEPLOYMENT_CONFIG_B64}" | jq -S .)
     actual_deployment=$(aws_cli ecs describe-services --cluster aiagent --services aiagent \
