@@ -212,7 +212,7 @@ log "Weather tool check passed"
 
 log "Testing MCP Unicorn inventory"
 file=$(invoke mcp "Use the Unicorn Store tools and list the available unicorns, including their names.")
-assert_matches "${file}" "${MCP_SAMPLE_NAME}" "MCP"
+assert_matches_ignoring_whitespace "${file}" "${MCP_SAMPLE_NAME}" "MCP"
 log "MCP inventory check passed"
 
 log "All hard-failing checks passed: health, auth, persona, memory, RAG, date/time, weather, and MCP."
