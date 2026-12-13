@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Prints read-only diagnostics for the java-spring-ai-agents deployment: suite state, workshop
+# prerequisites, the deployed targets (EKS, ECS, Lambda, AgentCore Runtime and UI), the aiagent
+# and mcpserver ECR image tags, Bedrock logging, and log group names.
+# Arguments: none.
+# Side effects: none. It requests no secrets, tokens, or passwords.
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=_suite-lib.sh
@@ -38,6 +43,13 @@ aws_cli lambda get-function-configuration --function-name aiagent \
   --query '{State:State,LastUpdateStatus:LastUpdateStatus,Runtime:Runtime,MemorySize:MemorySize,Timeout:Timeout}' --output table
 aws_cli bedrock-agentcore-control list-agent-runtimes \
   --query "agentRuntimes[?agentRuntimeName=='aiagent'].{Name:agentRuntimeName,Id:agentRuntimeId,Status:status}" --output table
+aws_cli ecr describe-images --repository-name aiagent --image-ids imageTag=latest imageTag=agentcore \
+  --query 'imageDetails[].{Tags:join(`,`,imageTags),Pushed:imagePushedAt,Digest:imageDigest}' --output table
+aws_cli ecr describe-images --repository-name mcpserver --image-ids imageTag=latest \
+  --query 'imageDetails[].{Tags:join(`,`,imageTags),Pushed:imagePushedAt,Digest:imageDigest}' --output table
+aws_cli cloudfront list-distributions \
+  --query "DistributionList.Items[?Comment=='aiagent UI'].{Id:Id,Domain:DomainName,Status:Status}" --output table
+printf 'AgentCore build directory: %s\n' "$([[ -d "${ENVIRONMENT_DIR}/aiagent-agentcore" ]] && echo present || echo absent)"
 aws_cli bedrock get-model-invocation-logging-configuration \
   --query 'loggingConfig.{LogGroup:cloudWatchConfig.logGroupName,Bucket:s3Config.bucketName,Text:textDataDeliveryEnabled,Embedding:embeddingDataDeliveryEnabled}' --output table
 if command -v kubectl >/dev/null 2>&1; then

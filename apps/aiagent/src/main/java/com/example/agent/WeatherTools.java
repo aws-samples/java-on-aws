@@ -1,5 +1,6 @@
 package com.example.agent;
 
+import java.net.http.HttpClient;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -7,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 class WeatherTools {
@@ -14,7 +16,9 @@ class WeatherTools {
     private static final Logger log = LoggerFactory.getLogger(WeatherTools.class);
     private static final ParameterizedTypeReference<Map<String, Object>> MAP_TYPE =
         new ParameterizedTypeReference<>() {};
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient = RestClient.builder()
+        .requestFactory(new JdkClientHttpRequestFactory(HttpClient.newHttpClient()))
+        .build();
 
     @Tool(description = """
         Get weather forecast for a city on a specific date.

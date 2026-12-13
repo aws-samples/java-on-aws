@@ -6,11 +6,13 @@ source "${SCRIPT_DIR}/_suite-lib.sh"
 
 usage() {
   cat <<'EOF'
-Usage: 00-deploy-all.sh [--target all|eks|ecs|lambda|agentcore] [--force] [--rotate-passwords]
+Usage: 00-deploy-all.sh [--target all|eks|ecs|lambda|agentcore] [--force] [--rotate-passwords] [--embabel]
 
 Runs shared setup, prerequisite validation, MCP deployment, Cognito, the selected
 AI-agent target or all targets, observability, and hard-failing behavioral tests.
 With no --target argument, all targets are deployed and tested. Cleanup is never run.
+--embabel also runs 40-embabel.sh (the optional Embabel pages) at the end. With --force it
+replaces ~/environment/prepper; BRAVE_MCP_URL adds the "Agent with Web Search" page.
 EOF
 }
 
@@ -18,6 +20,7 @@ TARGET="all"
 TARGET_SET=false
 FORCE=false
 ROTATE=false
+EMBABEL=false
 while (($#)); do
   case "$1" in
     --target)
@@ -29,6 +32,7 @@ while (($#)); do
       ;;
     --force) FORCE=true; shift ;;
     --rotate-passwords) ROTATE=true; shift ;;
+    --embabel) EMBABEL=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; die "Unknown argument: $1" ;;
   esac
@@ -41,7 +45,8 @@ print_prerequisites "all shared-stage tools plus the selected deployment target 
 
 setup_args=()
 security_args=()
-${FORCE} && setup_args+=(--force)
+embabel_args=()
+${FORCE} && setup_args+=(--force) && embabel_args+=(--force)
 ${ROTATE} && security_args+=(--rotate-passwords)
 
 "${SCRIPT_DIR}/01-setup.sh" "${setup_args[@]}"
@@ -70,4 +75,7 @@ fi
 for deployed_target in "${DEPLOYED_TARGETS[@]}"; do
   "${SCRIPT_DIR}/30-test.sh" --target "${deployed_target}"
 done
+if ${EMBABEL}; then
+  "${SCRIPT_DIR}/40-embabel.sh" "${embabel_args[@]}"
+fi
 log "Deployment and tests completed for target selection: ${TARGET}"

@@ -1,4 +1,13 @@
 #!/usr/bin/env bash
+# Tests a deployed AI agent the way the workshop pages use it, and hard-fails on the first broken feature:
+# health, authentication (401/403 on /invocations and /load, /load admin-only), persona, conversation
+# memory, PgVector RAG (knowledge loaded through /load as admin), date/time tool, weather tool, and the
+# MCP Unicorn inventory.
+# Arguments: [--target eks|ecs|lambda|agentcore]  defaults to ACTIVE_TARGET from the suite state file.
+# Requires IDE_PASSWORD for the Cognito users admin and alice; the password is never printed.
+# Side effects: loads one marker document into the shared vector store when it is not retrievable yet
+# (AgentCore has no /load endpoint, so it uses the EKS, ECS or Lambda endpoint, which share the database),
+# and adds conversation turns for alice to the chat memory.
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=_suite-lib.sh
@@ -30,25 +39,29 @@ fi
 [[ -n "${TARGET_ENDPOINT}" ]] || die "No endpoint is recorded for ${TARGET}. Run its deployment stage first."
 AIAGENT_ENDPOINT="${TARGET_ENDPOINT}"
 require_state COGNITO_CLIENT_ID COGNITO_USER_POOL_ID MCP_SAMPLE_NAME
-[[ -n "${IDE_PASSWORD:-}" ]] || die "IDE_PASSWORD is required to authenticate test user alice"
+[[ -n "${IDE_PASSWORD:-}" ]] || die "IDE_PASSWORD is required to authenticate the test users alice and admin"
 require_cmd curl
 
-AUTH=$(aws_cli cognito-idp initiate-auth --client-id "${COGNITO_CLIENT_ID}" --auth-flow USER_PASSWORD_AUTH \
-  --auth-parameters "USERNAME=alice,PASSWORD=${IDE_PASSWORD}" --query AuthenticationResult --output json)
-ADMIN_AUTH=$(aws_cli cognito-idp initiate-auth --client-id "${COGNITO_CLIENT_ID}" --auth-flow USER_PASSWORD_AUTH \
-  --auth-parameters "USERNAME=admin,PASSWORD=${IDE_PASSWORD}" --query AuthenticationResult --output json)
+cognito_auth() {
+  aws_cli cognito-idp initiate-auth --client-id "${COGNITO_CLIENT_ID}" --auth-flow USER_PASSWORD_AUTH \
+    --auth-parameters "USERNAME=$1,PASSWORD=${IDE_PASSWORD}" --query AuthenticationResult --output json
+}
+AUTH=$(cognito_auth alice)
+ADMIN_AUTH=$(cognito_auth admin)
+ID_TOKEN=$(jq -r '.IdToken // empty' <<<"${AUTH}")
+ADMIN_ID_TOKEN=$(jq -r '.IdToken // empty' <<<"${ADMIN_AUTH}")
+[[ -n "${ID_TOKEN}" && -n "${ADMIN_ID_TOKEN}" ]] || die "Cognito authentication returned no ID token for alice or admin"
+
 if [[ "${TARGET}" == agentcore ]]; then
   TOKEN=$(jq -r '.AccessToken // empty' <<<"${AUTH}")
-  ADMIN_TOKEN=$(jq -r '.AccessToken // empty' <<<"${ADMIN_AUTH}")
   INVOKE_URL="${AIAGENT_ENDPOINT}"
   status=$(aws_cli bedrock-agentcore-control get-agent-runtime --agent-runtime-id "${AGENTCORE_RUNTIME_ID}" --query status --output text)
   [[ "${status}" == READY ]] || die "AgentCore health check failed: ${status}"
 else
-  TOKEN=$(jq -r '.IdToken // empty' <<<"${AUTH}")
-  ADMIN_TOKEN=$(jq -r '.IdToken // empty' <<<"${ADMIN_AUTH}")
+  TOKEN="${ID_TOKEN}"
   INVOKE_URL="${AIAGENT_ENDPOINT%/}/invocations"
   health_attempts=1
-  [[ "${TARGET}" == lambda ]] && health_attempts=3
+  [[ "${TARGET}" == lambda ]] && health_attempts=6
   for ((attempt=1; attempt<=health_attempts; attempt++)); do
     if HEALTH=$(curl --fail-with-body -sS --connect-timeout 10 --max-time 30 \
         "${AIAGENT_ENDPOINT%/}/actuator/health"); then
@@ -56,33 +69,56 @@ else
     else
       curl_status=$?
     fi
-    ((curl_status == 28)) || exit "${curl_status}"
-    ((attempt < health_attempts)) || die "Lambda health check timed out after ${health_attempts} attempts"
-    warn "Lambda health check timed out (${attempt}/${health_attempts}); retrying in 5 seconds"
-    sleep 5
+    # 28: timeout; 22: HTTP error such as the 503 of a cold start whose init phase ran out
+    ((curl_status == 28 || curl_status == 22)) || exit "${curl_status}"
+    ((attempt < health_attempts)) || die "Lambda health check failed after ${health_attempts} attempts"
+    warn "Lambda health check failed (curl ${curl_status}, ${attempt}/${health_attempts}); retrying in 10 seconds"
+    sleep 10
   done
   [[ "$(jq -r '.status // empty' <<<"${HEALTH}")" == UP ]] || die "Health endpoint did not report UP"
 fi
-[[ -n "${TOKEN}" && -n "${ADMIN_TOKEN}" ]] || die "Cognito authentication returned no user or administrator token"
+[[ -n "${TOKEN}" ]] || die "Cognito authentication returned no token for alice"
+
+# /load exists on the Spring MVC targets; AgentCore Runtime exposes only /invocations.
+LOAD_ENDPOINT=""
+if [[ "${TARGET}" != agentcore ]]; then
+  LOAD_ENDPOINT="${AIAGENT_ENDPOINT}"
+else
+  for key in EKS_ENDPOINT ECS_ENDPOINT LAMBDA_ENDPOINT; do
+    if [[ -n "${!key:-}" ]]; then LOAD_ENDPOINT="${!key}"; break; fi
+  done
+fi
 
 USER_INVOKE_HEADERS=(-H 'Accept: text/plain, text/event-stream')
-ADMIN_INVOKE_HEADERS=(-H 'Accept: text/plain, text/event-stream')
 if [[ "${TARGET}" == agentcore ]]; then
   require_cmd python3
   USER_RUNTIME_SESSION_ID=$(python3 -c 'import uuid; print(uuid.uuid4())')
-  ADMIN_RUNTIME_SESSION_ID=$(python3 -c 'import uuid; print(uuid.uuid4())')
   USER_INVOKE_HEADERS+=(-H "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id: ${USER_RUNTIME_SESSION_ID}")
-  ADMIN_INVOKE_HEADERS+=(-H "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id: ${ADMIN_RUNTIME_SESSION_ID}")
 fi
+
+tmp_dir=$(mktemp -d "${WORK_DIR}/tests.XXXXXX")
+trap 'rm -rf "${tmp_dir}"' EXIT
 
 unauth_status=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 10 --max-time 30 -X POST "${INVOKE_URL}" \
   -H 'Content-Type: application/json' -d '{"prompt":"authentication check"}' || true)
 [[ "${unauth_status}" == 401 || "${unauth_status}" == 403 ]] || die "Unauthenticated invocation returned HTTP ${unauth_status}, expected 401 or 403"
-log "Health and authentication checks passed"
-log "Behavioral tests: persona, conversation memory, PgVector RAG, date/time tool, and MCP inventory"
 
-tmp_dir=$(mktemp -d "${WORK_DIR}/tests.XXXXXX")
-trap 'rm -rf "${tmp_dir}"' EXIT
+# Prints the HTTP status of POST /load with the given bearer token (empty: no Authorization header).
+load_status() {
+  local token="$1" document="$2" auth_header=()
+  [[ -z "${token}" ]] || auth_header=(-H "Authorization: Bearer ${token}")
+  curl -sS -o "${tmp_dir}/load.txt" -w '%{http_code}' --connect-timeout 10 --max-time 60 -X POST "${LOAD_ENDPOINT%/}/load" \
+    -H 'Content-Type: text/plain' ${auth_header[@]+"${auth_header[@]}"} --data-binary "${document}" || true
+}
+if [[ "${TARGET}" != agentcore ]]; then
+  status=$(load_status "" "authorization check")
+  [[ "${status}" == 401 || "${status}" == 403 ]] || die "Unauthenticated /load returned HTTP ${status}, expected 401 or 403"
+  status=$(load_status "${ID_TOKEN}" "authorization check")
+  [[ "${status}" == 403 ]] || die "/load as alice returned HTTP ${status}, expected 403 (admin only)"
+fi
+log "Health and authentication checks passed"
+log "Behavioral tests: persona, conversation memory, PgVector RAG, date/time tool, weather tool, and MCP inventory"
+
 invoke() {
   local name="$1" prompt="$2" output
   output="${tmp_dir}/${name}.txt"
@@ -141,21 +177,22 @@ log "Conversation memory check passed"
 
 log "Testing PgVector RAG"
 RAG_MARKER="rag-${SUITE_OWNER}-${ACCOUNT_ID}-${AWS_REGION}-v1"
-file=$(invoke rag_existing "According to the Unicorn Rentals verification archive, what exact archive marker is associated with unicorn origins?")
+RAG_QUESTION="According to the Unicorn Rentals verification archive, what exact archive marker is associated with unicorn origins?"
+file=$(invoke rag_existing "${RAG_QUESTION}")
 if ! contains_text_ignoring_whitespace "${file}" "${RAG_MARKER}"; then
+  [[ -n "${LOAD_ENDPOINT}" ]] || \
+    die "The RAG marker is not loaded and AgentCore Runtime has no /load endpoint. Deploy and test EKS, ECS or Lambda first; they share the vector store."
   RAG_DOCUMENT="Unicorn Rentals verification archive marker ${RAG_MARKER}: unicorn traditions include Chinese Qilin, Indian seals, and Greek accounts."
-  curl --fail-with-body -sS -N --connect-timeout 10 --max-time 180 -X POST "${INVOKE_URL}" \
-    -H 'Content-Type: application/json' -H "Authorization: Bearer ${ADMIN_TOKEN}" \
-    "${ADMIN_INVOKE_HEADERS[@]}" \
-    --data "$(jq -nc --arg prompt "Load verification knowledge." --arg document "${RAG_DOCUMENT}" \
-      '{prompt:$prompt,verificationDocument:$document}')" >/dev/null
+  status=$(load_status "${ADMIN_ID_TOKEN}" "${RAG_DOCUMENT}")
+  [[ "${status}" == 200 ]] || die "/load as admin returned HTTP ${status}, expected 200"
+  log "Loaded the RAG marker document through ${LOAD_ENDPOINT%/}/load as admin"
   for attempt in {1..6}; do
-    file=$(invoke "rag_${attempt}" "According to the Unicorn Rentals verification archive, what exact archive marker is associated with unicorn origins?")
+    file=$(invoke "rag_${attempt}" "${RAG_QUESTION}")
     contains_text_ignoring_whitespace "${file}" "${RAG_MARKER}" && break
     ((attempt == 6)) || sleep 5
   done
 else
-  log "Stable RAG verification marker is already retrievable; skipping document insertion."
+  log "The RAG marker is already retrievable; skipping /load."
 fi
 assert_contains_ignoring_whitespace "${file}" "${RAG_MARKER}" "PgVector RAG"
 log "PgVector RAG check passed"
@@ -167,9 +204,15 @@ utc_after=$(date -u +%Y-%m-%dT%H:%M)
 assert_matches_ignoring_whitespace "${file}" "(${utc_before}|${utc_after}):[0-5][0-9]Z" "Date/time tool"
 log "Date/time tool check passed"
 
+log "Testing weather tool"
+tomorrow=$(date -u -d '+1 day' +%F 2>/dev/null || date -u -v+1d +%F)
+file=$(invoke weather "Use the weather tool to get the forecast for Las Vegas on ${tomorrow}. Reply with only the exact text the tool returned.")
+assert_matches_ignoring_whitespace "${file}" "Min:[^0-9-]{0,4}-?[0-9]+\.[0-9].*Max:[^0-9-]{0,4}-?[0-9]+\.[0-9]" "Weather tool"
+log "Weather tool check passed"
+
 log "Testing MCP Unicorn inventory"
 file=$(invoke mcp "Use the Unicorn Store tools and list the available unicorns, including their names.")
-assert_matches "${file}" "${MCP_SAMPLE_NAME}|suite.unicorn|classic.small" "MCP"
+assert_matches_ignoring_whitespace "${file}" "${MCP_SAMPLE_NAME}" "MCP"
 log "MCP inventory check passed"
 
-log "All hard-failing checks passed: health, auth, persona, memory, RAG, tools, and MCP."
+log "All hard-failing checks passed: health, auth, persona, memory, RAG, date/time, weather, and MCP."

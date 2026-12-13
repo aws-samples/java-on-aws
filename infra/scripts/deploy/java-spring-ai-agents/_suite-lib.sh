@@ -368,3 +368,25 @@ decode_b64() {
     printf '%s' "$1" | base64 -D
   fi
 }
+
+# add_jib_plugin DIR: add the Jib Maven plugin to DIR/pom.xml with the EKS and ECS pages'
+# sed (no change when it is already there); dies when the plugin is still missing.
+add_jib_plugin() {
+  local dir="$1"
+  grep -q 'jib-maven-plugin' "${dir}/pom.xml" || \
+  sed -i '/<\/plugins>/i\
+			<plugin>\
+				<groupId>com.google.cloud.tools</groupId>\
+				<artifactId>jib-maven-plugin</artifactId>\
+				<version>3.5.1</version>\
+				<configuration>\
+					<from>\
+						<image>public.ecr.aws/docker/library/amazoncorretto:25-alpine</image>\
+					</from>\
+					<container>\
+						<user>1000</user>\
+					</container>\
+				</configuration>\
+			</plugin>' "${dir}/pom.xml"
+  grep -q 'jib-maven-plugin' "${dir}/pom.xml" || die "Could not add the Jib plugin to ${dir}/pom.xml"
+}
