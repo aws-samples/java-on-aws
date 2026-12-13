@@ -123,8 +123,12 @@ restore_pod_identity() {
   local association_id="${!id_var:-}" created="${!created_var:-false}" original_role="${!role_var:-}"
   [[ -n "${association_id}" ]] || return 0
   if [[ "${created}" == true ]]; then
-    aws_cli eks delete-pod-identity-association --cluster-name "${CLUSTER_NAME}" --association-id "${association_id}" >/dev/null 2>&1 || \
+    if aws_cli eks delete-pod-identity-association --cluster-name "${CLUSTER_NAME}" --association-id "${association_id}" >/dev/null 2>&1 || \
+        ! probe_aws_resource aws_cli eks describe-pod-identity-association --cluster-name "${CLUSTER_NAME}" --association-id "${association_id}"; then
+      state_set "${created_var}" false
+    else
       record_failure "Could not delete suite-owned ${prefix} Pod Identity association ${association_id}"
+    fi
   elif [[ -n "${original_role}" ]]; then
     aws_cli eks update-pod-identity-association --cluster-name "${CLUSTER_NAME}" --association-id "${association_id}" \
       --role-arn "${original_role}" >/dev/null 2>&1 || \
