@@ -685,8 +685,10 @@ classic_service_gone() {
 
 express_service_gone() {
     local output
-    if output=$(aws_cli ecs describe-express-gateway-service --service-arn "$1" 2>&1); then
-        return 1
+    if output=$(aws_cli ecs describe-express-gateway-service --service-arn "$1" \
+            --query 'service.status.statusCode' --output text 2>&1); then
+        [[ "$output" == "INACTIVE" ]]
+        return
     fi
     [[ "$output" == *"ResourceNotFoundException"* || "$output" == *"not found"* ]]
 }
@@ -847,9 +849,8 @@ cleanup_task_definitions_and_logs() {
             record_error "Could not inspect log group $group"
             continue
         }
-        log_arn=$(jq -r --arg group "$group" '[.logGroups[] | select(.logGroupName == $group) | (.logGroupArn // .arn)][0] // empty' <<<"$log_json")
+        log_arn=$(jq -r --arg group "$group" '[.logGroups[] | select(.logGroupName == $group) | (.logGroupArn // (.arn | sub(":\\*$"; "")))][0] // empty' <<<"$log_json")
         [[ -n "$log_arn" ]] || continue
-        log_arn="${log_arn%:*}"
         tags=$(aws_cli logs list-tags-for-resource --resource-arn "$log_arn" --output json 2>/dev/null) || {
             record_error "Could not inspect ownership tags for log group $group"
             continue
