@@ -14,7 +14,7 @@ ws_begin_page 'Workshop setup' 20 'workshop-setup/index.en.md'
 
 ws_skip_block 1 'Deploying the development environment' '2. Deploy the CloudFormation stack:' 35 43 'bash' '' 'deploys workshop infrastructure in a participant-owned account'
 
-ws_skip_block 2 'Deploying the development environment' '3. Get the development environment URL and password:' 51 54 'bash' '' 'queries a participant-owned workshop stack'
+ws_skip_block 2 'Deploying the development environment' '3. Get the development environment URL:' 51 52 'bash' '' 'queries a participant-owned workshop stack'
 
 ws_end_page
 
@@ -691,7 +691,7 @@ kubectl version
 WS_TEST_BLOCK_210_1
 
 ws_run_block 2 'Installing Kube Startup CPU Boost' 'Install Kube Startup CPU Boost, which uses Kubernetes in-place pod resizing to temporarily boost CPU during startup:' 33 33 'bash' '' <<'WS_TEST_BLOCK_210_2'
-kubectl apply -f https://github.com/google/kube-startup-cpu-boost/releases/download/v0.17.1/manifests.yaml
+kubectl apply -f https://github.com/google/kube-startup-cpu-boost/releases/download/v0.21.7/manifests.yaml
 WS_TEST_BLOCK_210_2
 
 ws_skip_block 3 'Installing Kube Startup CPU Boost' 'If you see the following output, the controller has been installed successfully:' 39 52 '' '' 'informational block without language'
@@ -759,7 +759,7 @@ ws_skip_block 10 'Retrieving the results' 'The result should show improved start
 ws_run_block 11 'Cleaning up' 'Cleaning up' 147 150 'bash' '' <<'WS_TEST_BLOCK_210_11'
 kubectl delete -f ~/environment/unicorn-store-spring/k8s/startup-cpu-boost.yaml
 kubectl get startupcpuboost -n unicorn-store-spring
-kubectl delete -f https://github.com/google/kube-startup-cpu-boost/releases/download/v0.17.1/manifests.yaml
+kubectl delete -f https://github.com/google/kube-startup-cpu-boost/releases/download/v0.21.7/manifests.yaml
 kubectl get pods -n kube-startup-cpu-boost-system
 WS_TEST_BLOCK_210_11
 
@@ -2462,9 +2462,9 @@ FROM public.ecr.aws/docker/library/maven:3-amazoncorretto-25-al2023 AS builder
 RUN yum install -y wget tar gzip
 
 RUN cd /tmp && \
-    wget -q https://github.com/async-profiler/async-profiler/releases/download/v4.3/async-profiler-4.3-linux-x64.tar.gz && \
+    wget -q https://github.com/async-profiler/async-profiler/releases/download/v4.4/async-profiler-4.4-linux-x64.tar.gz && \
     mkdir /async-profiler && \
-    tar -xzf ./async-profiler-4.3-linux-x64.tar.gz -C /async-profiler --strip-components=1
+    tar -xzf ./async-profiler-4.4-linux-x64.tar.gz -C /async-profiler --strip-components=1
 
 COPY ./pom.xml ./pom.xml
 COPY src ./src/

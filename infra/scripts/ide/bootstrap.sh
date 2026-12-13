@@ -55,7 +55,7 @@ if ! IDE_DOMAIN=$(aws cloudfront list-distributions --query "DistributionList.It
 fi
 export IDE_DOMAIN
 
-IDE_TYPE="${IDE_TYPE:-code-editor}"
+IDE_TYPE="${IDE_TYPE:-code-server}"
 echo "IDE type: $IDE_TYPE"
 source "${SCRIPT_DIR}/settings.sh"
 

@@ -6,14 +6,6 @@ Conditions:
       - Ref: AWS::Region
       - us-east-1
 Outputs:
-  IdePassword:
-    Description: Workshop IDE Password
-    Export:
-      Name: ide-password
-    Value:
-      Fn::GetAtt:
-        - IdePasswordResource07883F17
-        - password
   IdeUrl:
     Description: Workshop IDE Url
     Export:
@@ -462,7 +454,7 @@ Resources:
       - CodeBuildReportLambdaFunctionA3C396F7
       - CodeBuildStartLambdaFunction8349284F
     Properties:
-      ContentHash: "1797074133588"
+      ContentHash: "1797107610926"
       ProjectName:
         Ref: CodeBuildProjectA0FF5539
       ServiceToken:
@@ -620,12 +612,12 @@ Resources:
       Environment:
         ComputeType: BUILD_GENERAL1_MEDIUM
         EnvironmentVariables:
-          - Name: GIT_BRANCH
-            Type: PLAINTEXT
-            Value: main
           - Name: TEMPLATE_TYPE
             Type: PLAINTEXT
             Value: java-performance
+          - Name: GIT_BRANCH
+            Type: PLAINTEXT
+            Value: main
         Image: aws/codebuild/amazonlinux-x86_64-standard:6.0
         ImagePullCredentialsType: CODEBUILD
         PrivilegedMode: false
@@ -1577,7 +1569,7 @@ Resources:
           Compress: true
           OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3
           TargetOriginId: WorkshopStackIdeDistributionOrigin10FECA386
-          ViewerProtocolPolicy: allow-all
+          ViewerProtocolPolicy: redirect-to-https
         Enabled: true
         HttpVersion: http2
         IPV6Enabled: true
@@ -1703,7 +1695,7 @@ Resources:
               - |-
                 "
                 export ARCH="x86_64"
-                export IDE_TYPE="code-editor"
+                export IDE_TYPE="code-server"
                 export WAIT_CONDITION_HANDLE_URL="
               - Ref: IdeWaitConditionHandleE8345861
               - |-
@@ -3612,7 +3604,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261212121533"
+            - "-20261212213330"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -3696,7 +3688,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261212121533"
+            - "-20261212213330"
       LoggingConfiguration:
         DestinationBucketName:
           Ref: WorkshopBucketAccessLogs476BAB88

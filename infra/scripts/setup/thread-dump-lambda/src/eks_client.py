@@ -10,12 +10,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Type, TypeVar
 import re
 
+import base64
+
 import boto3
-from awscli.customizations.eks.get_token import (
-    TOKEN_EXPIRATION_MINS,
-    STSClientFactory,
-    TokenGenerator,
-)
+from botocore.signers import RequestSigner
 from kubernetes import client as k8s_client
 from kubernetes.client.rest import ApiException
 from kubernetes.stream import stream
@@ -24,6 +22,33 @@ logger = logging.getLogger(__name__)
 
 # Type variable for the Kubernetes API client classes
 T = TypeVar("T")
+
+# EKS accepts a token for 15 minutes; refresh it a minute before
+TOKEN_EXPIRATION_MINS = 14
+_TOKEN_PREFIX = "k8s-aws-v1."
+
+
+def get_eks_token(session: boto3.Session, cluster_name: str) -> str:
+    """EKS bearer token: a presigned STS GetCallerIdentity URL bound to the cluster name."""
+    region = session.region_name
+    sts = session.client("sts", region_name=region)
+    signer = RequestSigner(
+        sts.meta.service_model.service_id, region, "sts", "v4",
+        session.get_credentials(), session.events,
+    )
+    url = signer.generate_presigned_url(
+        {
+            "method": "GET",
+            "url": f"https://sts.{region}.amazonaws.com/?Action=GetCallerIdentity&Version=2011-06-15",
+            "body": {},
+            "headers": {"x-k8s-aws-id": cluster_name},
+            "context": {},
+        },
+        region_name=region,
+        expires_in=60,
+        operation_name="",
+    )
+    return _TOKEN_PREFIX + base64.urlsafe_b64encode(url.encode("utf-8")).decode("utf-8").rstrip("=")
 
 class Token:
     __token: str = None
@@ -75,10 +100,7 @@ class EKSClient:
         self._cluster_endpoint = self._get_cluster_endpoint()
         self._client_cache: Dict[T, Any] = {}
 
-        # Let's start by creating the STS client
-        sess = boto3.Session()
-        self._sts_client = STSClientFactory(sess._session).get_sts_client()
-        self._token_generator = TokenGenerator(self._sts_client)
+        self._session = boto3.Session()
         self._token = Token()
 
         logger.info(f"Initialized new {__name__} for {self._cluster_name}")
@@ -129,7 +151,7 @@ class EKSClient:
     def _refresh_token(self) -> None:
         """Refresh both token and expiration timestamp"""
         logger.info(f"Refreshing token for cluster {self._cluster_name}")
-        tok = self._token_generator.get_token(self._cluster_name)
+        tok = get_eks_token(self._session, self._cluster_name)
         exp = datetime.now(timezone.utc) + timedelta(minutes=TOKEN_EXPIRATION_MINS)
         self._token.token = tok
         self._token.expiration = exp

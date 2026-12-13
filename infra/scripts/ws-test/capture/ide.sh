@@ -6,7 +6,7 @@
 # "terminal.integrated.gpuAcceleration": "off" in the IDE's user settings for the
 # capture and restores the file afterwards (also on failure).
 #
-#   open   the IDE as it opens (both terminals).
+#   open   the IDE as it opens (both terminals), with numbered boxes on its three parts.
 #   tools  Claude lists the MCP tools. Never while a ws-test runs.
 #   scm    the diff between two commits of the app repo in Source Control: the repo is
 #          detached at the commit matching SCM_BASE (default "baseline: profiler

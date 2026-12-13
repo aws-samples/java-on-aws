@@ -6,14 +6,6 @@ Conditions:
       - Ref: AWS::Region
       - us-east-1
 Outputs:
-  IdePassword:
-    Description: Workshop IDE Password
-    Export:
-      Name: ide-password
-    Value:
-      Fn::GetAtt:
-        - IdePasswordResource07883F17
-        - password
   IdeUrl:
     Description: Workshop IDE Url
     Export:
@@ -462,7 +454,7 @@ Resources:
       - CodeBuildReportLambdaFunctionA3C396F7
       - CodeBuildStartLambdaFunction8349284F
     Properties:
-      ContentHash: "1797091786136"
+      ContentHash: "1797107603217"
       ProjectName:
         Ref: CodeBuildProjectA0FF5539
       ServiceToken:
@@ -620,12 +612,12 @@ Resources:
       Environment:
         ComputeType: BUILD_GENERAL1_MEDIUM
         EnvironmentVariables:
-          - Name: GIT_BRANCH
-            Type: PLAINTEXT
-            Value: main
           - Name: TEMPLATE_TYPE
             Type: PLAINTEXT
             Value: java-on-amazon-eks
+          - Name: GIT_BRANCH
+            Type: PLAINTEXT
+            Value: main
         Image: aws/codebuild/amazonlinux-x86_64-standard:6.0
         ImagePullCredentialsType: CODEBUILD
         PrivilegedMode: false
@@ -3612,7 +3604,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261212170946"
+            - "-20261212213323"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -3696,7 +3688,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261212170946"
+            - "-20261212213323"
       LoggingConfiguration:
         DestinationBucketName:
           Ref: WorkshopBucketAccessLogs476BAB88

@@ -1,5 +1,4 @@
 boto3==1.44.21
 # renovate: datasource=pypi depName=kubernetes
 kubernetes==37.0.3
-awscli==1.46.3
 requests==2.34.2

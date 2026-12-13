@@ -101,7 +101,7 @@ public class Ide extends Construct {
         private int diskSize = 50;
         private IVpc vpc;
         private IdeArch ideArch = IdeArch.X86_64_AMD;
-        private IdeType ideType = IdeType.CODE_EDITOR;
+        private IdeType ideType = IdeType.CODE_SERVER;
         private List<ISecurityGroup> additionalSecurityGroups = new ArrayList<>();
         private int bootstrapTimeoutMinutes = 45;
         private String gitBranch = "main";
@@ -541,13 +541,6 @@ public class Ide extends Construct {
             .description("Workshop IDE Url")
             .exportName(instanceName + "-url")
             .build();
-
-        var idePasswordOutput = CfnOutput.Builder.create(stack, "IdePassword")
-            .value(getIdePassword(instanceName))
-            .description("Workshop IDE Password")
-            .exportName(instanceName + "-password")
-            .build();
-        idePasswordOutput.getNode().addDependency(ideSecretsManagerPassword);
     }
 
     public SecurityGroup getIdeSecurityGroup() {
