@@ -433,12 +433,21 @@ if [[ -n "${MCP_NAMESPACE_CREATED:-}${MCP_SERVICE_ACCOUNT_CREATED:-}${MCP_POD_ID
   delete_k8s_app mcpserver MCP mcpserver
 fi
 
-# Cognito ownership-aware cleanup.
+# Cognito ownership-aware cleanup. A pool that no longer exists took its users and client with it.
+if [[ -n "${COGNITO_USER_POOL_ID:-}" ]]; then
+  pool_status=0
+  probe_aws_resource aws_cli cognito-idp describe-user-pool --user-pool-id "${COGNITO_USER_POOL_ID}" || pool_status=$?
+  if ((pool_status == 1)); then
+    state_unset COGNITO_USER_POOL_ID
+    unset COGNITO_USER_POOL_ID
+  fi
+fi
 if [[ -n "${COGNITO_USER_POOL_ID:-}" ]]; then
   if [[ "${COGNITO_POOL_CREATED:-false}" == true ]]; then
     if aws_cli cognito-idp delete-user-pool --user-pool-id "${COGNITO_USER_POOL_ID}" >/dev/null 2>&1 || \
         ! probe_aws_resource aws_cli cognito-idp describe-user-pool --user-pool-id "${COGNITO_USER_POOL_ID}"; then
-      state_set COGNITO_POOL_CREATED false
+      state_unset COGNITO_USER_POOL_ID
+      unset COGNITO_USER_POOL_ID
     else
       record_failure "Could not delete suite-owned Cognito user pool ${COGNITO_USER_POOL_ID}"
     fi
