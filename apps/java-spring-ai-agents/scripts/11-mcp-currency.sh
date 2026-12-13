@@ -217,12 +217,14 @@ TARGET_ID=$(aws bedrock-agentcore-control list-gateway-targets \
     --query "items[?name=='currency'].targetId | [0]" --output text)
 
 echo -n "Waiting for currency target"
-while [ "$(aws bedrock-agentcore-control get-gateway-target \
+while true; do
+    STATUS=$(aws bedrock-agentcore-control get-gateway-target \
     --gateway-identifier "${GATEWAY_ID}" --target-id "${TARGET_ID}" \
     --region ${AWS_REGION} --no-cli-pager \
-    --query 'status' --output text)" != "READY" ]; do
+    --query 'status' --output text)
+    case "${STATUS}" in READY) break ;; *FAILED|*UNSUCCESSFUL) echo " ${STATUS}"; exit 1 ;; esac
     echo -n "."; sleep 5
-done && echo " READY"
+done; echo " READY"
 
 echo ""
 echo "=============================================="

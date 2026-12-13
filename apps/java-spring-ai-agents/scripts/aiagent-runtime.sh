@@ -135,7 +135,8 @@ mvn -ntp spring-boot:build-image \
     ${MVN_PROFILES} \
     -DskipTests \
     -Dspring-boot.build-image.imageName="${ECR_URI}:latest" \
-    -Dspring-boot.build-image.imagePlatform=linux/arm64
+    -Dspring-boot.build-image.imagePlatform=linux/arm64 \
+    -Dspring-boot.build-image.builder=paketobuildpacks/builder-noble-java-tiny
 
 echo "Pushing container image to ECR..."
 docker push "${ECR_URI}:latest"
@@ -206,11 +207,13 @@ if [ "${EXISTING_RUNTIME_ID}" != "None" ] && [ -n "${EXISTING_RUNTIME_ID}" ]; th
         --no-cli-pager
 
     echo -n "Waiting for runtime"
-    while [ "$(aws bedrock-agentcore-control get-agent-runtime \
+    while true; do
+        STATUS=$(aws bedrock-agentcore-control get-agent-runtime \
         --agent-runtime-id "${AGENT_RUNTIME_ID}" --region ${AWS_REGION} \
-        --no-cli-pager --query 'status' --output text)" != "READY" ]; do
+        --no-cli-pager --query 'status' --output text)
+        case "${STATUS}" in READY) break ;; *FAILED|*UNSUCCESSFUL) echo " ${STATUS}"; exit 1 ;; esac
         echo -n "."; sleep 5
-    done && echo " READY"
+    done; echo " READY"
 else
     echo "Creating AgentCore Runtime: ${RUNTIME_NAME}"
 
@@ -226,11 +229,13 @@ else
         --query 'agentRuntimeId' --output text)
 
     echo -n "Waiting for runtime"
-    while [ "$(aws bedrock-agentcore-control get-agent-runtime \
+    while true; do
+        STATUS=$(aws bedrock-agentcore-control get-agent-runtime \
         --agent-runtime-id "${AGENT_RUNTIME_ID}" --region ${AWS_REGION} \
-        --no-cli-pager --query 'status' --output text)" != "READY" ]; do
+        --no-cli-pager --query 'status' --output text)
+        case "${STATUS}" in READY) break ;; *FAILED|*UNSUCCESSFUL) echo " ${STATUS}"; exit 1 ;; esac
         echo -n "."; sleep 5
-    done && echo " READY"
+    done; echo " READY"
 fi
 
 # Save runtime ID to environment
