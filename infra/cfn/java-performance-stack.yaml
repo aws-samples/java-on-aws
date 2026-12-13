@@ -454,7 +454,7 @@ Resources:
       - CodeBuildReportLambdaFunctionA3C396F7
       - CodeBuildStartLambdaFunction8349284F
     Properties:
-      ContentHash: "1797107610926"
+      ContentHash: "1797180781070"
       ProjectName:
         Ref: CodeBuildProjectA0FF5539
       ServiceToken:
@@ -2345,6 +2345,7 @@ Resources:
                   - prod-5ukwuglpt66kg
                   - prod-pjfguoisodbd6
                   - prod-e5xo6z26ie45g
+                  - prod-6cyn7tgqazjhu
               "Null":
                 aws-marketplace:ProductId: "false"
             Effect: Allow
@@ -2361,6 +2362,7 @@ Resources:
                   - prod-5ukwuglpt66kg
                   - prod-pjfguoisodbd6
                   - prod-e5xo6z26ie45g
+                  - prod-6cyn7tgqazjhu
             Effect: Allow
             Resource: "*"
             Sid: MarketplaceManageAnthropic
@@ -3604,7 +3606,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261212213330"
+            - "-20261213175301"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -3688,7 +3690,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261212213330"
+            - "-20261213175301"
       LoggingConfiguration:
         DestinationBucketName:
           Ref: WorkshopBucketAccessLogs476BAB88

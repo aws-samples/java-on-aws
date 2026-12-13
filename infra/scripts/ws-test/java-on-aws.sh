@@ -1799,7 +1799,7 @@ spec:
         - name: PYROSCOPE_URL
           value: "http://pyroscope.monitoring:4040"
         - name: SPRING_AI_BEDROCK_CONVERSE_CHAT_OPTIONS_MODEL
-          value: "global.anthropic.claude-sonnet-4-6"
+          value: "global.anthropic.claude-sonnet-5-5"
         readinessProbe:
           httpGet:
             path: /actuator/health
@@ -2692,7 +2692,7 @@ spec:
         - name: AWS_S3_BUCKET
           value: "${S3_BUCKET}"
         - name: SPRING_AI_BEDROCK_CONVERSE_CHAT_OPTIONS_MODEL
-          value: "global.anthropic.claude-sonnet-4-6"
+          value: "global.anthropic.claude-sonnet-5-5"
         - name: SPRING_AI_BEDROCK_CONVERSE_CHAT_OPTIONS_MAX_TOKENS
           value: "10000"
         - name: GITHUB_REPO_URL

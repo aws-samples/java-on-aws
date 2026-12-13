@@ -203,8 +203,7 @@ If the thread dump appears incomplete or insufficient for complete analysis, cle
     payload = json.dumps({
         "anthropic_version": "bedrock-2023-05-31",
         "max_tokens": 8192,
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.7
+        "messages": [{"role": "user", "content": prompt}]
     })
 
     max_attempts = 5
@@ -215,7 +214,7 @@ If the thread dump appears incomplete or insufficient for complete analysis, cle
         logger.info(f"Invoking Bedrock with payload ... ")
         try:
             response = bedrock.invoke_model(
-                modelId="global.anthropic.claude-sonnet-4-6",
+                modelId="global.anthropic.claude-sonnet-5-5",
                 body=payload
             )
             body = json.loads(response.get("body").read())

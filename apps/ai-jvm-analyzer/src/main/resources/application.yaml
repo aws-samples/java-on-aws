@@ -23,7 +23,7 @@ spring:
       converse:
         chat:
           options:
-            model: global.anthropic.claude-sonnet-4-6
+            model: global.anthropic.claude-sonnet-5-5
             max-tokens: 10000
 
 # === Analyzer Configuration ===

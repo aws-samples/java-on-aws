@@ -1,5 +1,5 @@
 # =============================================================================
-# perf-analyzer — Spring Boot 4 / Spring AI 2 M5 / Amazon Bedrock (Claude 4.6)
+# perf-analyzer — Spring Boot 4 / Spring AI 2 M5 / Amazon Bedrock (Claude Sonnet 5.5)
 # =============================================================================
 
 spring:
@@ -18,7 +18,7 @@ spring:
         chat:
           options:
             # Overridable via SPRING_AI_BEDROCK_CONVERSE_CHAT_OPTIONS_MODEL.
-            model: global.anthropic.claude-sonnet-4-6
+            model: global.anthropic.claude-sonnet-5-5
             max-tokens: 10000
 
 perf:
