@@ -1,131 +1,98 @@
 #!/bin/bash
-set -e
+# 20-test.sh — test the deployed AI agent the way a participant uses it: log in as alice
+# (Cognito, IDE_PASSWORD) and send one prompt per workshop feature to the AgentCore Runtime,
+# each checked against an expected answer. Runs after 01-12.
+#
+# Arguments: none. Environment: AWS_REGION and IDE_PASSWORD (set on the workshop IDE).
+# Side effects: a test conversation in AgentCore Memory, one trip and one expense in the
+# backoffice tables for alice. Exit status 0 when every check passes, 1 otherwise.
+set -uo pipefail
 
 echo "=============================================="
 echo "20-test.sh - Test AI Agent Runtime"
 echo "=============================================="
 
-# Check if .envrc exists
-if [ ! -f ~/environment/.envrc ]; then
-    echo "Error: ~/environment/.envrc not found. Run deployment scripts first."
+: "${AWS_REGION:?AWS_REGION is not set}"
+: "${IDE_PASSWORD:?IDE_PASSWORD is not set}"
+
+## Find the runtime and the Cognito client
+
+RUNTIME_ARN=$(aws bedrock-agentcore-control list-agent-runtimes --region "${AWS_REGION}" --no-cli-pager \
+    --query "agentRuntimes[?agentRuntimeName=='aiagent'].agentRuntimeArn | [0]" --output text)
+RUNTIME_ID=$(aws bedrock-agentcore-control list-agent-runtimes --region "${AWS_REGION}" --no-cli-pager \
+    --query "agentRuntimes[?agentRuntimeName=='aiagent'].agentRuntimeId | [0]" --output text)
+if [ -z "${RUNTIME_ID}" ] || [ "${RUNTIME_ID}" = "None" ]; then
+    echo "Error: AgentCore Runtime aiagent not found. Run 08-aiagent-runtime.sh first."
     exit 1
 fi
-
-# Source existing environment
-source ~/environment/.envrc 2>/dev/null || true
-
-# Verify required variables
-if [ -z "${AIAGENT_RUNTIME_ID}" ]; then
-    echo "Error: Missing AIAGENT_RUNTIME_ID. Run 08-aiagent-runtime.sh first."
-    exit 1
-fi
-
-# Get account ID and region
-ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text --no-cli-pager)
-AWS_REGION=$(aws configure get region --no-cli-pager)
-
-echo "Account: ${ACCOUNT_ID}"
-echo "Region: ${AWS_REGION}"
-
-## Check runtime status
-
-echo ""
-echo "## Checking runtime status"
-
-RUNTIME_STATUS=$(aws bedrock-agentcore-control get-agent-runtime \
-    --agent-runtime-id "${AIAGENT_RUNTIME_ID}" \
-    --region ${AWS_REGION} \
-    --no-cli-pager \
-    --query 'status' --output text)
-
-echo "Runtime status: ${RUNTIME_STATUS}"
-
+RUNTIME_STATUS=$(aws bedrock-agentcore-control get-agent-runtime --agent-runtime-id "${RUNTIME_ID}" \
+    --region "${AWS_REGION}" --no-cli-pager --query 'status' --output text)
+echo "Runtime ${RUNTIME_ID}: ${RUNTIME_STATUS}"
 if [ "${RUNTIME_STATUS}" != "READY" ]; then
     echo "Error: Runtime is not READY"
     exit 1
 fi
 
-## Get access token
+POOL_ID=$(aws cognito-idp list-user-pools --max-results 50 --region "${AWS_REGION}" --no-cli-pager \
+    --query "UserPools[?Name=='aiagent-user-pool'].Id | [0]" --output text)
+CLIENT_ID=$(aws cognito-idp list-user-pool-clients --user-pool-id "${POOL_ID}" --region "${AWS_REGION}" \
+    --no-cli-pager --query "UserPoolClients[?ClientName=='aiagent-client'].ClientId | [0]" --output text)
 
-echo ""
-echo "## Getting access token"
+## Log in as alice
 
-TOKEN_RESPONSE=$(aws cognito-idp initiate-auth \
-    --auth-flow USER_PASSWORD_AUTH \
-    --client-id "${AIAGENT_CLIENT_ID}" \
-    --auth-parameters "USERNAME=user,PASSWORD=${IDE_PASSWORD}" \
-    --region ${AWS_REGION} \
-    --no-cli-pager 2>/dev/null || echo "")
+TOKEN=$(aws cognito-idp initiate-auth --client-id "${CLIENT_ID}" --auth-flow USER_PASSWORD_AUTH \
+    --auth-parameters "USERNAME=alice,PASSWORD=${IDE_PASSWORD}" --region "${AWS_REGION}" --no-cli-pager \
+    --query 'AuthenticationResult.AccessToken' --output text) || { echo "Error: Cognito login as alice failed"; exit 1; }
+echo "Logged in as alice"
 
-if [ -z "${TOKEN_RESPONSE}" ]; then
-    echo "Warning: Could not get token. Skipping API test."
-else
-    ACCESS_TOKEN=$(echo "${TOKEN_RESPONSE}" | jq -r '.AuthenticationResult.AccessToken')
+ENDPOINT="https://bedrock-agentcore.${AWS_REGION}.amazonaws.com/runtimes/$(echo -n "${RUNTIME_ARN}" | jq -sRr @uri)/invocations?qualifier=DEFAULT"
+SESSION_ID="test-$(date +%s)-$(cat /proc/sys/kernel/random/uuid | tr -d -)"
+FAILED=0
 
-    ## Test the agent API
-
-    echo ""
-    echo "## Testing agent API"
-
-    RUNTIME_ARN="arn:aws:bedrock-agentcore:${AWS_REGION}:${ACCOUNT_ID}:runtime/${AIAGENT_RUNTIME_ID}"
-    ENDPOINT="https://bedrock-agentcore.${AWS_REGION}.amazonaws.com/runtimes/$(echo -n "${RUNTIME_ARN}" | jq -sRr @uri)/invocations?qualifier=DEFAULT"
-
-    TEST_PAYLOAD='{"conversationId":"test-'$(date +%s)'","message":"Hi, how can you help me?"}'
-
-    echo "Sending test message: Hi, how can you help me?"
-
-    RESPONSE=$(curl -s -X POST "${ENDPOINT}" \
-        -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+# check NAME REGEX PROMPT: send PROMPT in the test session, pass when the HTTP status is 200
+# and the streamed answer (chunks joined) matches REGEX (case-insensitive)
+check() {
+    local name="$1" regex="$2" prompt="$3" out code answer
+    out=$(curl -s -N --max-time 240 -w '\n%{http_code}' -X POST "${ENDPOINT}" \
         -H "Content-Type: application/json" \
-        -d "${TEST_PAYLOAD}" 2>/dev/null || echo "")
-
-    if [ -n "${RESPONSE}" ]; then
-        echo ""
-        echo "Response received:"
-        echo "${RESPONSE}" | jq -r '.message // .error // .' 2>/dev/null | head -20 || echo "${RESPONSE}" | head -500
+        -H "Authorization: Bearer ${TOKEN}" \
+        -H "X-Amzn-Bedrock-AgentCore-Runtime-Session-Id: ${SESSION_ID}" \
+        -d "$(jq -n --arg p "${prompt}" '{prompt: $p}')")
+    code=$(echo "${out}" | tail -1)
+    answer=$(echo "${out}" | sed '$d' | sed -e 's/^data: \{0,1\}//' | tr -d '\n')
+    if [ "${code}" = 200 ] && echo "${answer}" | grep -qiE "${regex}"; then
+        echo "PASS ${name}"
     else
-        echo "Warning: No response from agent API"
+        echo "FAIL ${name} (HTTP ${code}): $(echo "${answer}" | cut -c1-300)"
+        FAILED=1
     fi
-fi
-
-## Get recent logs
+}
 
 echo ""
-echo "## Recent logs (last 20 lines)"
-
-LOG_GROUP="/aws/bedrock-agentcore/runtimes/${AIAGENT_RUNTIME_ID}"
-
-# Get the most recent log stream
-LOG_STREAM=$(aws logs describe-log-streams \
-    --log-group-name "${LOG_GROUP}" \
-    --order-by LastEventTime \
-    --descending \
-    --limit 1 \
-    --region ${AWS_REGION} \
-    --no-cli-pager \
-    --query 'logStreams[0].logStreamName' --output text 2>/dev/null || echo "None")
-
-if [ "${LOG_STREAM}" != "None" ] && [ -n "${LOG_STREAM}" ]; then
-    aws logs get-log-events \
-        --log-group-name "${LOG_GROUP}" \
-        --log-stream-name "${LOG_STREAM}" \
-        --limit 20 \
-        --region ${AWS_REGION} \
-        --no-cli-pager \
-        --query 'events[].message' --output text 2>/dev/null | tail -20 || echo "Could not fetch logs"
-else
-    echo "No log streams found for ${LOG_GROUP}"
-fi
+echo "## Testing the agent"
+check persona  'travel|expense|trip'          "Hi, I am Alice. What can you help me with? Answer in two sentences."
+check memory-1 'Lisbon|noted|remember'        "Please remember that my favourite city is Lisbon."
+check memory-2 'Lisbon'                       "What is my favourite city?"
+check knowledge '130'                         "What is the maximum hotel rate per night in Europe under our travel policy?"
+check trip     'TRP-'                         "Register a business trip for me from Berlin to Paris, departing 2027-03-10 and returning 2027-03-12, purpose customer meeting. Reply with the trip reference."
+check expense  'EXP-'                         "Create a MEALS expense of 45 EUR dated 2027-03-11 for a customer dinner, linked to that trip. Reply with the expense reference."
+check currency '[0-9]+[.,][0-9]+'             "Use the currency tool to convert 100 EUR to USD. Reply with the amount."
+check holidays 'Christmas|New Year'           "Which public holidays does Germany have in 2027?"
+check web      'Java'                         "Search the web: which Java version is the latest LTS release? One sentence."
+check browser  'Example Domain'               "Use the browser to open https://example.com and tell me the page heading."
+check code     '5050'                         "Use the code interpreter to run Python that prints sum(range(1, 101)). Reply with the printed number."
+check chart    '!\[|\.png'                    "Use the code interpreter to plot y = x squared for x from 0 to 10 and return the chart image."
 
 ## Show access information
 
+UI_DOMAIN=$(aws cloudfront list-distributions --no-cli-pager \
+    --query "DistributionList.Items[?Comment=='aiagent UI'].DomainName | [0]" --output text 2>/dev/null)
 echo ""
-echo "=============================================="
-echo "AI Agent Access Information"
-echo "=============================================="
+echo "UI: https://${UI_DOMAIN} (users alice and bob, password: IDE password)"
 echo ""
-echo "CloudFront URL: https://${UI_DOMAIN}"
-echo "Password: ${IDE_PASSWORD}"
-echo ""
-echo "Runtime ID: ${AIAGENT_RUNTIME_ID}"
-echo "Runtime Status: ${RUNTIME_STATUS}"
+if [ "${FAILED}" = 0 ]; then
+    echo "All checks passed"
+else
+    echo "Some checks failed"
+fi
+exit "${FAILED}"
