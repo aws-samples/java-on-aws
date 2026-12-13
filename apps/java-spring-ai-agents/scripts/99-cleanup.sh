@@ -141,8 +141,13 @@ if [ -n "${UI_DOMAIN}" ]; then
             OAI_ETAG=$(aws cloudfront get-cloud-front-origin-access-identity --id "${OAI_ID}" --no-cli-pager \
                 --query 'ETag' --output text 2>/dev/null || echo "")
             if [ -n "${OAI_ETAG}" ]; then
-                aws cloudfront delete-cloud-front-origin-access-identity --id "${OAI_ID}" --if-match "${OAI_ETAG}" \
-                    --no-cli-pager >/dev/null 2>&1 && echo "deleted" || echo "failed"
+                OAI_DELETED=""
+                for i in $(seq 1 18); do
+                    if aws cloudfront delete-cloud-front-origin-access-identity --id "${OAI_ID}" --if-match "${OAI_ETAG}" \
+                        --no-cli-pager >/dev/null 2>&1; then OAI_DELETED=1; break; fi
+                    sleep 10
+                done
+                if [ -n "${OAI_DELETED}" ]; then echo "deleted"; else echo "failed"; CLEANUP_FAILED=1; fi
             else
                 echo "not found"
             fi
@@ -249,7 +254,7 @@ OAUTH_PROVIDER_ARN=$(aws bedrock-agentcore-control list-oauth2-credential-provid
 if [ "${OAUTH_PROVIDER_ARN}" != "None" ] && [ -n "${OAUTH_PROVIDER_ARN}" ]; then
     delete_resource "mcp-backoffice-oauth provider" \
         "true" \
-        "aws bedrock-agentcore-control delete-oauth2-credential-provider --credential-provider-arn ${OAUTH_PROVIDER_ARN} --region ${AWS_REGION} --no-cli-pager"
+        "aws bedrock-agentcore-control delete-oauth2-credential-provider --name mcp-backoffice-oauth --region ${AWS_REGION} --no-cli-pager"
 fi
 
 for PROVIDER_NAME in mcp-holidays-apikey-provider mcp-infobip-apikey-provider; do
@@ -260,7 +265,7 @@ for PROVIDER_NAME in mcp-holidays-apikey-provider mcp-infobip-apikey-provider; d
     if [ "${APIKEY_PROVIDER_ARN}" != "None" ] && [ -n "${APIKEY_PROVIDER_ARN}" ]; then
         delete_resource "${PROVIDER_NAME}" \
             "true" \
-            "aws bedrock-agentcore-control delete-api-key-credential-provider --credential-provider-arn ${APIKEY_PROVIDER_ARN} --region ${AWS_REGION} --no-cli-pager"
+            "aws bedrock-agentcore-control delete-api-key-credential-provider --name ${PROVIDER_NAME} --region ${AWS_REGION} --no-cli-pager"
     fi
 done
 
@@ -396,7 +401,11 @@ fi
 echo ""
 echo "## Deleting Memory"
 
-if [ -n "${AGENTCORE_MEMORY_MEMORY_ID}" ]; then
+# list-memories returns no name: find the memory by its ID prefix
+AGENTCORE_MEMORY_MEMORY_ID=$(aws bedrock-agentcore-control list-memories --no-cli-pager \
+    --query "memories[?starts_with(id, 'aiagent_memory-')].id | [0]" --output text 2>/dev/null || echo "")
+
+if [ -n "${AGENTCORE_MEMORY_MEMORY_ID}" ] && [ "${AGENTCORE_MEMORY_MEMORY_ID}" != "None" ]; then
     echo -n "  aiagent_memory... "
     if aws bedrock-agentcore-control get-memory --memory-id "${AGENTCORE_MEMORY_MEMORY_ID}" \
         --no-cli-pager >/dev/null 2>&1; then
@@ -404,11 +413,7 @@ if [ -n "${AGENTCORE_MEMORY_MEMORY_ID}" ]; then
             --memory-id "${AGENTCORE_MEMORY_MEMORY_ID}" \
             --no-cli-pager >/dev/null 2>&1 || true
         echo "deleting"
-        echo -n "  waiting"
-        while aws bedrock-agentcore-control get-memory --memory-id "${AGENTCORE_MEMORY_MEMORY_ID}" \
-            --no-cli-pager >/dev/null 2>&1; do
-            echo -n "."; sleep 5
-        done && echo " done"
+        wait_gone "aws bedrock-agentcore-control get-memory --memory-id ${AGENTCORE_MEMORY_MEMORY_ID} --no-cli-pager"
     else
         echo "not found"
     fi
