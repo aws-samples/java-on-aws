@@ -81,7 +81,7 @@ def extract_all_metrics_from_valuestring(value_string: str) -> list:
     try:
         logger.info(f"Extracting all metrics from valueString: {value_string}")
 
-        metric_pattern = r'\[\s*var=\'[^\']+\'\s*metric=\'[^\']+\'\s*labels=\{([^}]+)\}\s*value=(\d+)\s*\]'
+        metric_pattern = r'\[\s*var=\'[^\']+\'\s*metric=\'[^\']+\'\s*labels=\{([^}]+)\}[^\]]*?\bvalue=(\d+)\s*\]'
         matches = re.findall(metric_pattern, value_string)
 
         if not matches:
