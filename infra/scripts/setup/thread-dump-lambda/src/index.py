@@ -13,6 +13,7 @@ import base64
 from datetime import datetime
 from typing import Dict, Any
 from kubernetes import client, config
+from botocore.config import Config
 from botocore.exceptions import ClientError
 from eks_client import EKSClient
 
@@ -124,7 +125,8 @@ def extract_all_metrics_from_valuestring(value_string: str) -> list:
 
 def analyze_thread_dump(thread_dump: str) -> str:
     region_name = os.environ.get('AWS_REGION', 'us-east-1')
-    bedrock = boto3.client("bedrock-runtime", region_name=region_name)
+    bedrock = boto3.client("bedrock-runtime", region_name=region_name,
+                           config=Config(read_timeout=240, retries={"total_max_attempts": 1}))
 
     logger.info(f"Using Bedrock in region: {bedrock.meta.region_name}")
     prompt = f"""You are an expert in Java performance analysis with extensive experience diagnosing production issues.
@@ -203,6 +205,7 @@ If the thread dump appears incomplete or insufficient for complete analysis, cle
     payload = json.dumps({
         "anthropic_version": "bedrock-2023-05-31",
         "max_tokens": 8192,
+        "thinking": {"type": "between_tools"},
         "messages": [{"role": "user", "content": prompt}]
     })
 
@@ -218,7 +221,7 @@ If the thread dump appears incomplete or insufficient for complete analysis, cle
                 body=payload
             )
             body = json.loads(response.get("body").read())
-            return body.get("content")[0].get("text")
+            return "".join(block.get("text", "") for block in body.get("content", []) if block.get("type") == "text")
         except ClientError as e:
             if e.response["Error"]["Code"] == "ThrottlingException" and attempt < max_attempts:
                 logger.error(f"ClientError during analysis: {str(e)}")
