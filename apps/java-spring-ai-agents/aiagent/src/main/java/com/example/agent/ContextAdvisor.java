@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
+import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
 import org.springframework.ai.chat.client.advisor.api.AdvisorChain;
 import org.springframework.ai.chat.client.advisor.api.BaseAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -43,6 +44,7 @@ class ContextAdvisor implements BaseAdvisor {
 
 	@Override
     public int getOrder() {
-        return 0;
+        // Run once per request, outside the tool-calling loop
+        return ToolCallingAdvisor.DEFAULT_ORDER - 1;
     }
 }

@@ -29,6 +29,46 @@ echo "Region: ${AWS_REGION}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+## Adding expense tools to the MCP server
+
+echo ""
+echo "## Adding expense tools to the MCP server"
+BACKOFFICE_SRC=~/environment/backoffice/src/main/java/com/example/backoffice
+
+if [ -f "${BACKOFFICE_SRC}/expense/ExpenseTools.java" ]; then
+    echo "Expense tools already exist in ~/environment/backoffice"
+else
+    echo "1. Copy the expense package"
+    cp -r "${SCRIPT_DIR}/../backoffice/expense" "${BACKOFFICE_SRC}/expense"
+    echo "2. Add ExpenseTools.java"
+    cp "${SCRIPT_DIR}/../backoffice/tools/expense/ExpenseTools.java" "${BACKOFFICE_SRC}/expense/ExpenseTools.java"
+    echo "3. Register expenseTools in BackofficeApplication.java"
+    cp "${SCRIPT_DIR}/../backoffice/tools/expense/BackofficeApplication.java" "${BACKOFFICE_SRC}/BackofficeApplication.java"
+    (cd ~/environment/backoffice && git add . && git commit -q -m "Add expense tools")
+fi
+
+echo "4. Create the DynamoDB table for expenses"
+if aws dynamodb describe-table --table-name "backoffice-expense" --region ${AWS_REGION} --no-cli-pager >/dev/null 2>&1; then
+    echo "DynamoDB table backoffice-expense already exists"
+else
+    aws dynamodb create-table \
+        --table-name "backoffice-expense" \
+        --attribute-definitions \
+            AttributeName=pk,AttributeType=S \
+            AttributeName=sk,AttributeType=S \
+            AttributeName=expenseReference,AttributeType=S \
+            AttributeName=tripReference,AttributeType=S \
+        --key-schema AttributeName=pk,KeyType=HASH AttributeName=sk,KeyType=RANGE \
+        --global-secondary-indexes \
+            "IndexName=expenseReference-index,KeySchema=[{AttributeName=expenseReference,KeyType=HASH}],Projection={ProjectionType=ALL}" \
+            "IndexName=tripReference-index,KeySchema=[{AttributeName=tripReference,KeyType=HASH}],Projection={ProjectionType=ALL}" \
+        --billing-mode PAY_PER_REQUEST \
+        --region ${AWS_REGION} \
+        --no-cli-pager
+    aws dynamodb wait table-exists --table-name "backoffice-expense" --region ${AWS_REGION}
+    echo "Table created: backoffice-expense"
+fi
+
 ## Building and pushing the container image
 
 echo ""
@@ -45,7 +85,8 @@ echo "Building container image (this may take a few minutes)..."
 mvn -ntp spring-boot:build-image \
     -DskipTests \
     -Dspring-boot.build-image.imageName="${ECR_URI}:latest" \
-    -Dspring-boot.build-image.imagePlatform=linux/arm64
+    -Dspring-boot.build-image.imagePlatform=linux/arm64 \
+    -Dspring-boot.build-image.builder=paketobuildpacks/builder-noble-java-tiny
 
 echo "Pushing container image to ECR..."
 docker push "${ECR_URI}:latest"
@@ -66,11 +107,13 @@ aws bedrock-agentcore-control update-agent-runtime \
     --no-cli-pager
 
 echo -n "Waiting for runtime"
-while [ "$(aws bedrock-agentcore-control get-agent-runtime \
+while true; do
+    STATUS=$(aws bedrock-agentcore-control get-agent-runtime \
     --agent-runtime-id "${MCP_RUNTIME_ID}" --region ${AWS_REGION} \
-    --no-cli-pager --query 'status' --output text)" != "READY" ]; do
+    --no-cli-pager --query 'status' --output text)
+    case "${STATUS}" in READY) break ;; *FAILED|*UNSUCCESSFUL) echo " ${STATUS}"; exit 1 ;; esac
     echo -n "."; sleep 5
-done && echo " READY"
+done; echo " READY"
 
 ## Synchronizing the Gateway target
 

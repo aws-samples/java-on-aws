@@ -5,7 +5,7 @@ echo "=============================================="
 echo "99-cleanup.sh - Resource Cleanup"
 echo "=============================================="
 echo ""
-echo "This script will delete all resources created by scripts 02-12."
+echo "This script will delete all resources created by scripts 02-12 and the workshop pages."
 echo "Press Ctrl+C within 10 seconds to cancel..."
 sleep 10
 
@@ -20,6 +20,8 @@ echo ""
 echo "Account: ${ACCOUNT_ID}"
 echo "Region: ${AWS_REGION}"
 
+CLEANUP_FAILED=0
+
 # Helper function for safe deletion
 delete_resource() {
     local name="$1"
@@ -32,10 +34,27 @@ delete_resource() {
             echo "deleted"
         else
             echo "failed (may require manual cleanup)"
+            CLEANUP_FAILED=1
         fi
     else
         echo "not found"
     fi
+}
+
+# Wait until check_cmd fails (resource gone), at most 5 minutes
+wait_gone() {
+    local check_cmd="$1"
+    local i
+    echo -n "    waiting"
+    for i in $(seq 1 60); do
+        if ! eval "${check_cmd}" >/dev/null 2>&1; then
+            echo " done"
+            return 0
+        fi
+        echo -n "."; sleep 5
+    done
+    echo " timed out (may require manual cleanup)"
+    CLEANUP_FAILED=1
 }
 
 ## 1. Delete AI Agent Runtimes
@@ -122,8 +141,13 @@ if [ -n "${UI_DOMAIN}" ]; then
             OAI_ETAG=$(aws cloudfront get-cloud-front-origin-access-identity --id "${OAI_ID}" --no-cli-pager \
                 --query 'ETag' --output text 2>/dev/null || echo "")
             if [ -n "${OAI_ETAG}" ]; then
-                aws cloudfront delete-cloud-front-origin-access-identity --id "${OAI_ID}" --if-match "${OAI_ETAG}" \
-                    --no-cli-pager >/dev/null 2>&1 && echo "deleted" || echo "failed"
+                OAI_DELETED=""
+                for i in $(seq 1 18); do
+                    if aws cloudfront delete-cloud-front-origin-access-identity --id "${OAI_ID}" --if-match "${OAI_ETAG}" \
+                        --no-cli-pager >/dev/null 2>&1; then OAI_DELETED=1; break; fi
+                    sleep 10
+                done
+                if [ -n "${OAI_DELETED}" ]; then echo "deleted"; else echo "failed"; CLEANUP_FAILED=1; fi
             else
                 echo "not found"
             fi
@@ -194,26 +218,20 @@ echo ""
 echo "## Deleting Gateway"
 
 if [ -n "${GATEWAY_ID}" ]; then
-    # Delete remaining targets and wait for each
-    for TARGET_NAME in backoffice holidays; do
-        TARGET_ID=$(aws bedrock-agentcore-control list-gateway-targets \
-            --gateway-identifier "${GATEWAY_ID}" --region ${AWS_REGION} --no-cli-pager \
-            --query "items[?name=='${TARGET_NAME}'].targetId | [0]" --output text 2>/dev/null || echo "None")
+    # Delete every remaining target (backoffice, holidays, currency, infobip) and wait for each
+    TARGETS=$(aws bedrock-agentcore-control list-gateway-targets \
+        --gateway-identifier "${GATEWAY_ID}" --region ${AWS_REGION} --no-cli-pager \
+        --query "items[].[targetId,name]" --output text 2>/dev/null || true)
 
-        if [ "${TARGET_ID}" != "None" ] && [ -n "${TARGET_ID}" ]; then
-            echo -n "  ${TARGET_NAME} gateway target... "
-            aws bedrock-agentcore-control delete-gateway-target \
-                --gateway-identifier "${GATEWAY_ID}" --target-id "${TARGET_ID}" \
-                --region ${AWS_REGION} --no-cli-pager >/dev/null 2>&1 || true
-            echo "deleting"
-            echo -n "    waiting"
-            while aws bedrock-agentcore-control get-gateway-target \
-                --gateway-identifier "${GATEWAY_ID}" --target-id "${TARGET_ID}" \
-                --region ${AWS_REGION} --no-cli-pager >/dev/null 2>&1; do
-                echo -n "."; sleep 5
-            done && echo " done"
-        fi
-    done
+    while read -r TARGET_ID TARGET_NAME; do
+        [ -n "${TARGET_ID}" ] || continue
+        echo -n "  ${TARGET_NAME} gateway target... "
+        aws bedrock-agentcore-control delete-gateway-target \
+            --gateway-identifier "${GATEWAY_ID}" --target-id "${TARGET_ID}" \
+            --region ${AWS_REGION} --no-cli-pager >/dev/null 2>&1 || true
+        echo "deleting"
+        wait_gone "aws bedrock-agentcore-control get-gateway-target --gateway-identifier ${GATEWAY_ID} --target-id ${TARGET_ID} --region ${AWS_REGION} --no-cli-pager"
+    done <<< "${TARGETS}"
 
     echo -n "  mcp-gateway... "
     if aws bedrock-agentcore-control get-gateway --gateway-identifier "${GATEWAY_ID}" \
@@ -222,11 +240,7 @@ if [ -n "${GATEWAY_ID}" ]; then
             --gateway-identifier "${GATEWAY_ID}" \
             --region ${AWS_REGION} --no-cli-pager >/dev/null 2>&1 || true
         echo "deleting"
-        echo -n "  waiting"
-        while aws bedrock-agentcore-control get-gateway --gateway-identifier "${GATEWAY_ID}" \
-            --region ${AWS_REGION} --no-cli-pager >/dev/null 2>&1; do
-            echo -n "."; sleep 5
-        done && echo " done"
+        wait_gone "aws bedrock-agentcore-control get-gateway --gateway-identifier ${GATEWAY_ID} --region ${AWS_REGION} --no-cli-pager"
     else
         echo "not found"
     fi
@@ -240,18 +254,20 @@ OAUTH_PROVIDER_ARN=$(aws bedrock-agentcore-control list-oauth2-credential-provid
 if [ "${OAUTH_PROVIDER_ARN}" != "None" ] && [ -n "${OAUTH_PROVIDER_ARN}" ]; then
     delete_resource "mcp-backoffice-oauth provider" \
         "true" \
-        "aws bedrock-agentcore-control delete-oauth2-credential-provider --credential-provider-arn ${OAUTH_PROVIDER_ARN} --region ${AWS_REGION} --no-cli-pager"
+        "aws bedrock-agentcore-control delete-oauth2-credential-provider --name mcp-backoffice-oauth --region ${AWS_REGION} --no-cli-pager"
 fi
 
-APIKEY_PROVIDER_ARN=$(aws bedrock-agentcore-control list-api-key-credential-providers \
-    --region ${AWS_REGION} --no-cli-pager \
-    --query "credentialProviders[?name=='mcp-holidays-apikey-provider'].credentialProviderArn | [0]" --output text 2>/dev/null || echo "None")
+for PROVIDER_NAME in mcp-holidays-apikey-provider mcp-infobip-apikey-provider; do
+    APIKEY_PROVIDER_ARN=$(aws bedrock-agentcore-control list-api-key-credential-providers \
+        --region ${AWS_REGION} --no-cli-pager \
+        --query "credentialProviders[?name=='${PROVIDER_NAME}'].credentialProviderArn | [0]" --output text 2>/dev/null || echo "None")
 
-if [ "${APIKEY_PROVIDER_ARN}" != "None" ] && [ -n "${APIKEY_PROVIDER_ARN}" ]; then
-    delete_resource "mcp-holidays-apikey-provider" \
-        "true" \
-        "aws bedrock-agentcore-control delete-api-key-credential-provider --credential-provider-arn ${APIKEY_PROVIDER_ARN} --region ${AWS_REGION} --no-cli-pager"
-fi
+    if [ "${APIKEY_PROVIDER_ARN}" != "None" ] && [ -n "${APIKEY_PROVIDER_ARN}" ]; then
+        delete_resource "${PROVIDER_NAME}" \
+            "true" \
+            "aws bedrock-agentcore-control delete-api-key-credential-provider --name ${PROVIDER_NAME} --region ${AWS_REGION} --no-cli-pager"
+    fi
+done
 
 delete_resource "mcp-gateway-role policy" \
     "aws iam get-role-policy --role-name mcp-gateway-role --policy-name GatewayPolicy --no-cli-pager" \
@@ -385,7 +401,11 @@ fi
 echo ""
 echo "## Deleting Memory"
 
-if [ -n "${AGENTCORE_MEMORY_MEMORY_ID}" ]; then
+# list-memories returns no name: find the memory by its ID prefix
+AGENTCORE_MEMORY_MEMORY_ID=$(aws bedrock-agentcore-control list-memories --no-cli-pager \
+    --query "memories[?starts_with(id, 'aiagent_memory-')].id | [0]" --output text 2>/dev/null || echo "")
+
+if [ -n "${AGENTCORE_MEMORY_MEMORY_ID}" ] && [ "${AGENTCORE_MEMORY_MEMORY_ID}" != "None" ]; then
     echo -n "  aiagent_memory... "
     if aws bedrock-agentcore-control get-memory --memory-id "${AGENTCORE_MEMORY_MEMORY_ID}" \
         --no-cli-pager >/dev/null 2>&1; then
@@ -393,11 +413,7 @@ if [ -n "${AGENTCORE_MEMORY_MEMORY_ID}" ]; then
             --memory-id "${AGENTCORE_MEMORY_MEMORY_ID}" \
             --no-cli-pager >/dev/null 2>&1 || true
         echo "deleting"
-        echo -n "  waiting"
-        while aws bedrock-agentcore-control get-memory --memory-id "${AGENTCORE_MEMORY_MEMORY_ID}" \
-            --no-cli-pager >/dev/null 2>&1; do
-            echo -n "."; sleep 5
-        done && echo " done"
+        wait_gone "aws bedrock-agentcore-control get-memory --memory-id ${AGENTCORE_MEMORY_MEMORY_ID} --no-cli-pager"
     else
         echo "not found"
     fi
@@ -414,7 +430,34 @@ for TABLE in backoffice-trip backoffice-expense; do
         "aws dynamodb delete-table --table-name ${TABLE} --region ${AWS_REGION} --no-cli-pager"
 done
 
-## 11. Clean up environment file
+## 11. Disable Bedrock model invocation logging (Observability page)
+
+echo ""
+echo "## Disabling Bedrock model invocation logging"
+
+delete_resource "model invocation logging configuration" \
+    "aws bedrock get-model-invocation-logging-configuration --region ${AWS_REGION} --no-cli-pager --query loggingConfig --output text | grep -qv None" \
+    "aws bedrock delete-model-invocation-logging-configuration --region ${AWS_REGION} --no-cli-pager"
+
+delete_resource "/aws/bedrock/model-invocations log group" \
+    "aws logs describe-log-groups --log-group-name-prefix /aws/bedrock/model-invocations --region ${AWS_REGION} --no-cli-pager --query 'logGroups[0].logGroupName' --output text | grep -q model-invocations" \
+    "aws logs delete-log-group --log-group-name /aws/bedrock/model-invocations --region ${AWS_REGION} --no-cli-pager"
+
+## 12. Delete log groups the runtimes and the currency Lambda created
+
+echo ""
+echo "## Deleting log groups"
+
+for PREFIX in /aws/bedrock-agentcore/runtimes/aiagent- /aws/bedrock-agentcore/runtimes/backoffice- /aws/lambda/mcp-currency; do
+    for LOG_GROUP in $(aws logs describe-log-groups --log-group-name-prefix "${PREFIX}" --region ${AWS_REGION} \
+        --no-cli-pager --query 'logGroups[].logGroupName' --output text 2>/dev/null); do
+        delete_resource "${LOG_GROUP}" \
+            "true" \
+            "aws logs delete-log-group --log-group-name ${LOG_GROUP} --region ${AWS_REGION} --no-cli-pager"
+    done
+done
+
+## 13. Clean up environment file
 
 echo ""
 echo "## Cleaning up environment file"
@@ -436,3 +479,5 @@ echo "=============================================="
 echo ""
 echo "Note: Some resources may take additional time to fully delete."
 echo "If you encounter issues, wait a few minutes and run this script again."
+
+exit "${CLEANUP_FAILED}"

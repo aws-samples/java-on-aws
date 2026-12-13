@@ -55,9 +55,9 @@ jobs:
       working-directory: ./${{ matrix.app }}/
 
   # Temporary: backoffice is assembled from multiple sources by
-  # apps/java-spring-ai-agents/scripts/01-setup.sh. This job mirrors the
-  # file-combining steps of that script (skipping AWS/direnv setup) so we
-  # can verify the assembled project compiles.
+  # apps/java-spring-ai-agents/scripts/01-setup.sh and 10-mcp-runtime-redeploy.sh.
+  # This job mirrors their file-combining steps (skipping AWS/direnv setup) so we
+  # can verify both stages compile.
   build-backoffice:
     runs-on: ubuntu-latest
     env:
@@ -75,13 +75,24 @@ jobs:
       run: |
         set -euxo pipefail
         DEST="${RUNNER_TEMP}/backoffice"
+        PKG="${DEST}/src/main/java/com/example/backoffice"
+        # MCP Server page (01-setup.sh)
         cp -r "${SRC}/trip" "${DEST}"
-        cp -r "${SRC}/expense" "${DEST}/src/main/java/com/example/backoffice/expense"
-        cp "${SRC}/tools/TripTools.java" "${DEST}/src/main/java/com/example/backoffice/trip/TripTools.java"
-        cp "${SRC}/tools/ExpenseTools.java" "${DEST}/src/main/java/com/example/backoffice/expense/ExpenseTools.java"
         cp "${SRC}/tools/pom.xml" "${DEST}/pom.xml"
         cp "${SRC}/tools/application.properties" "${DEST}/src/main/resources/application.properties"
-    - name: Build assembled backoffice with Maven
+        cp "${SRC}/tools/TripTools.java" "${PKG}/trip/TripTools.java"
+        cp "${SRC}/tools/BackofficeApplication.java" "${PKG}/BackofficeApplication.java"
+    - name: Build backoffice after the MCP Server page
+      run: mvn -B clean package --file pom.xml --no-transfer-progress
+      working-directory: ${{ runner.temp }}/backoffice
+    - name: Add expense tools (mirror of 10-mcp-runtime-redeploy.sh)
+      run: |
+        set -euxo pipefail
+        PKG="${RUNNER_TEMP}/backoffice/src/main/java/com/example/backoffice"
+        cp -r "${SRC}/expense" "${PKG}/expense"
+        cp "${SRC}/tools/expense/ExpenseTools.java" "${PKG}/expense/ExpenseTools.java"
+        cp "${SRC}/tools/expense/BackofficeApplication.java" "${PKG}/BackofficeApplication.java"
+    - name: Build backoffice with the expense tools
       run: mvn -B clean package --file pom.xml --no-transfer-progress
       working-directory: ${{ runner.temp }}/backoffice
 
