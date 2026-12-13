@@ -443,7 +443,21 @@ delete_resource "/aws/bedrock/model-invocations log group" \
     "aws logs describe-log-groups --log-group-name-prefix /aws/bedrock/model-invocations --region ${AWS_REGION} --no-cli-pager --query 'logGroups[0].logGroupName' --output text | grep -q model-invocations" \
     "aws logs delete-log-group --log-group-name /aws/bedrock/model-invocations --region ${AWS_REGION} --no-cli-pager"
 
-## 12. Clean up environment file
+## 12. Delete log groups the runtimes and the currency Lambda created
+
+echo ""
+echo "## Deleting log groups"
+
+for PREFIX in /aws/bedrock-agentcore/runtimes/aiagent- /aws/bedrock-agentcore/runtimes/backoffice- /aws/lambda/mcp-currency; do
+    for LOG_GROUP in $(aws logs describe-log-groups --log-group-name-prefix "${PREFIX}" --region ${AWS_REGION} \
+        --no-cli-pager --query 'logGroups[].logGroupName' --output text 2>/dev/null); do
+        delete_resource "${LOG_GROUP}" \
+            "true" \
+            "aws logs delete-log-group --log-group-name ${LOG_GROUP} --region ${AWS_REGION} --no-cli-pager"
+    done
+done
+
+## 13. Clean up environment file
 
 echo ""
 echo "## Cleaning up environment file"
