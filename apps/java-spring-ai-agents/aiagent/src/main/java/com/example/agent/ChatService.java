@@ -66,7 +66,7 @@ public class ChatService {
                        @Qualifier("codeInterpreterArtifactStore") ArtifactStore<GeneratedFile> codeInterpreterArtifactStore,
                        @Qualifier("mcpToolCallbacks") ToolCallbackProvider mcpTools,
                        ChatModel chatModel,
-                       @Value("${app.ai.document.model:global.anthropic.claude-opus-4-6-v1}") String documentModel,
+                       @Value("${app.ai.document.model:global.anthropic.claude-opus-5-5}") String documentModel,
                        ChatClient.Builder chatClientBuilder) {
 
         List<Advisor> advisors = new ArrayList<>();

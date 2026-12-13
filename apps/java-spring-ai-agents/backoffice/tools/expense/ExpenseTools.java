@@ -2,9 +2,6 @@ package com.example.backoffice.expense;
 
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
-import org.springframework.ai.tool.ToolCallbackProvider;
-import org.springframework.ai.tool.method.MethodToolCallbackProvider;
-import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -18,13 +15,6 @@ public class ExpenseTools {
 
     public ExpenseTools(ExpenseService service) {
         this.service = service;
-    }
-
-    @Bean
-    public ToolCallbackProvider expenseToolsProvider(ExpenseTools expenseTools) {
-        return MethodToolCallbackProvider.builder()
-                .toolObjects(expenseTools)
-                .build();
     }
 
     @Tool(description = "Create a new expense report. Optionally link to a trip.")
@@ -60,11 +50,5 @@ public class ExpenseTools {
     public Expense submitExpense(
             @ToolParam(description = "Expense reference (EXP-XXXXXXXX)") String expenseReference) {
         return service.submitExpense(expenseReference);
-    }
-
-    @Tool(description = "Delete a draft expense")
-    public Expense deleteExpense(
-            @ToolParam(description = "Expense reference (EXP-XXXXXXXX)") String expenseReference) {
-        return service.deleteExpense(expenseReference);
     }
 }

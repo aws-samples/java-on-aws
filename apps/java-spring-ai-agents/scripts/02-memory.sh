@@ -12,7 +12,7 @@ source ~/environment/.envrc 2>/dev/null || true
 
 # Check if memory already exists in AWS
 AGENTCORE_MEMORY_MEMORY_ID=$(aws bedrock-agentcore-control list-memories --no-cli-pager \
-    --query "memories[?name=='aiagent_memory'].id | [0]" --output text 2>/dev/null || echo "")
+    --query "memories[?starts_with(id, 'aiagent_memory-')].id | [0]" --output text 2>/dev/null || echo "")
 
 if [ -n "${AGENTCORE_MEMORY_MEMORY_ID}" ] && [ "${AGENTCORE_MEMORY_MEMORY_ID}" != "None" ]; then
     echo "Memory resource already exists: ${AGENTCORE_MEMORY_MEMORY_ID}"

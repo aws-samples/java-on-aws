@@ -233,7 +233,8 @@ public class Ide extends Construct {
                 .build();
             this.ideRole.addManagedPolicy(roleManagementPolicy);
 
-            if ("java-spring-ai-agents".equals(props.getTemplateType())) {
+            if ("java-spring-ai-agents".equals(props.getTemplateType())
+                || "java-ai-agents".equals(props.getTemplateType())) {
                 this.ideRole.addToPolicy(PolicyStatement.Builder.create()
                     .sid("BedrockModelInvocationLoggingConfiguration")
                     .effect(Effect.ALLOW)

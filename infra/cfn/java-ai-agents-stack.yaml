@@ -454,7 +454,7 @@ Resources:
       - CodeBuildReportLambdaFunctionA3C396F7
       - CodeBuildStartLambdaFunction8349284F
     Properties:
-      ContentHash: "1797107626744"
+      ContentHash: "1797160857369"
       ProjectName:
         Ref: CodeBuildProjectA0FF5539
       ServiceToken:
@@ -2119,6 +2119,13 @@ Resources:
       PolicyDocument:
         Statement:
           - Action:
+              - bedrock:DeleteModelInvocationLoggingConfiguration
+              - bedrock:GetModelInvocationLoggingConfiguration
+              - bedrock:PutModelInvocationLoggingConfiguration
+            Effect: Allow
+            Resource: "*"
+            Sid: BedrockModelInvocationLoggingConfiguration
+          - Action:
               - secretsmanager:DescribeSecret
               - secretsmanager:GetSecretValue
             Effect: Allow
@@ -2322,13 +2329,9 @@ Resources:
             Condition:
               ForAllValues:StringEquals:
                 aws-marketplace:ProductId:
-                  - prod-xdkflymybwmvi
-                  - prod-mxcfnwvpd6kb4
-                  - prod-jhuafngbly644
-                  - prod-5ukwuglpt66kg
-                  - prod-ffvjxvh4ltq64
-                  - prod-if5d653ow7ehg
-                  - prod-4ezhkeia6k2cs
+                  - prod-6cyn7tgqazjhu
+                  - prod-pjfguoisodbd6
+                  - prod-e5xo6z26ie45g
               "Null":
                 aws-marketplace:ProductId: "false"
             Effect: Allow
@@ -2517,13 +2520,9 @@ Resources:
             Condition:
               ForAllValues:StringEquals:
                 aws-marketplace:ProductId:
-                  - prod-xdkflymybwmvi
-                  - prod-mxcfnwvpd6kb4
-                  - prod-jhuafngbly644
-                  - prod-5ukwuglpt66kg
-                  - prod-ffvjxvh4ltq64
-                  - prod-if5d653ow7ehg
-                  - prod-4ezhkeia6k2cs
+                  - prod-6cyn7tgqazjhu
+                  - prod-pjfguoisodbd6
+                  - prod-e5xo6z26ie45g
             Effect: Allow
             Resource: "*"
           - Action:
@@ -3176,7 +3175,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261212213346"
+            - "-20261213122057"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -3260,7 +3259,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261212213346"
+            - "-20261213122057"
       LoggingConfiguration:
         DestinationBucketName:
           Ref: WorkshopBucketAccessLogs476BAB88
