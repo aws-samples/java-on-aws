@@ -71,7 +71,6 @@ logging.pattern.console=%msg%n
 spring.ai.bedrock.aws.timeout=120s
 spring.ai.bedrock.converse.chat.max-tokens=4096
 spring.ai.bedrock.converse.chat.model=global.anthropic.claude-sonnet-5-5
-spring.ai.bedrock.converse.chat.temperature=0.7
 EOF
 
 # --- Write ChatService.java ---
