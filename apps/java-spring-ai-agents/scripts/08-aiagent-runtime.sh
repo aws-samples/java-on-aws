@@ -141,10 +141,16 @@ if [ -z "${VPC_ID}" ] || [ -z "${SUBNET_ID}" ] || [ -z "${SG_ID}" ]; then
         --query 'Vpcs[0].VpcId' --output text --no-cli-pager)
     echo "VPC: ${VPC_ID}"
 
+    case "${AWS_REGION}" in
+      us-east-1) AZ_IDS="use1-az1,use1-az2,use1-az4" ;;
+      us-west-2) AZ_IDS="usw2-az1,usw2-az2,usw2-az3" ;;
+      *) AZ_IDS="*" ;;
+    esac
+
     SUBNET_ID=$(aws ec2 describe-subnets \
         --filters "Name=vpc-id,Values=${VPC_ID}" \
                   "Name=tag:aws-cdk:subnet-type,Values=Private" \
-                  "Name=availability-zone-id,Values=use1-az1,use1-az2,use1-az4" \
+                  "Name=availability-zone-id,Values=${AZ_IDS}" \
         --query 'Subnets[0].SubnetId' --output text --no-cli-pager)
     echo "Subnet: ${SUBNET_ID}"
 
