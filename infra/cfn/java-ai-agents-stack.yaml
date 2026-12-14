@@ -454,7 +454,7 @@ Resources:
       - CodeBuildReportLambdaFunctionA3C396F7
       - CodeBuildStartLambdaFunction8349284F
     Properties:
-      ContentHash: "1797232120200"
+      ContentHash: "1797252846086"
       ProjectName:
         Ref: CodeBuildProjectA0FF5539
       ServiceToken:
@@ -612,12 +612,12 @@ Resources:
       Environment:
         ComputeType: BUILD_GENERAL1_MEDIUM
         EnvironmentVariables:
-          - Name: TEMPLATE_TYPE
-            Type: PLAINTEXT
-            Value: java-ai-agents
           - Name: GIT_BRANCH
             Type: PLAINTEXT
             Value: main
+          - Name: TEMPLATE_TYPE
+            Type: PLAINTEXT
+            Value: java-ai-agents
         Image: aws/codebuild/amazonlinux-x86_64-standard:6.0
         ImagePullCredentialsType: CODEBUILD
         PrivilegedMode: false
@@ -2687,11 +2687,17 @@ Resources:
           - Action:
               - acm:ListCertificates
               - apigateway:GET
+              - application-signals:Get*
+              - application-signals:List*
               - bedrock-agentcore:List*
+              - bedrock:GetModelInvocationLoggingConfiguration
               - bedrock:List*
               - cloudformation:List*
               - cloudfront:Get*
               - cloudfront:List*
+              - cloudwatch:Describe*
+              - cloudwatch:Get*
+              - cloudwatch:List*
               - cognito-idp:CreateUserPool
               - cognito-idp:ListUserPools
               - ec2:Describe*
@@ -2711,6 +2717,7 @@ Resources:
               - iam:ListRoles
               - lambda:List*
               - logs:Describe*
+              - logs:GetQueryResults
               - rds:Describe*
               - s3:ListAllMyBuckets
               - s3vectors:ListVectorBuckets
@@ -2718,6 +2725,9 @@ Resources:
               - ssm:DescribeParameters
               - sts:GetCallerIdentity
               - tag:GetResources
+              - xray:BatchGet*
+              - xray:Get*
+              - xray:List*
             Effect: Allow
             Resource: "*"
             Sid: ReadAndActionsWithoutResourceLevelPermissions
@@ -3264,7 +3274,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261214080840"
+            - "-20261214135406"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -3348,7 +3358,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261214080840"
+            - "-20261214135406"
       LoggingConfiguration:
         DestinationBucketName:
           Ref: WorkshopBucketAccessLogs476BAB88

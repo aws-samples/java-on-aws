@@ -86,14 +86,60 @@ EOF
   "Version": "2012-10-17",
   "Statement": [
     {
+      "Sid": "ModelsAndKnowledgeBase",
       "Effect": "Allow",
-      "Action": ["bedrock:*", "bedrock-agentcore:*", "aws-marketplace:*"],
+      "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream", "bedrock:Retrieve"],
+      "Resource": ["arn:aws:bedrock:*::foundation-model/*", "arn:aws:bedrock:*:${ACCOUNT_ID}:*"]
+    },
+    {
+      "Sid": "AgentCoreDataPlane",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:CreateEvent", "bedrock-agentcore:DeleteEvent", "bedrock-agentcore:Get*",
+        "bedrock-agentcore:List*", "bedrock-agentcore:Retrieve*", "bedrock-agentcore:Start*",
+        "bedrock-agentcore:Stop*", "bedrock-agentcore:Invoke*", "bedrock-agentcore:Connect*",
+        "bedrock-agentcore:UpdateBrowserStream"
+      ],
+      "Resource": [
+        "arn:aws:bedrock-agentcore:${AWS_REGION}:${ACCOUNT_ID}:*",
+        "arn:aws:bedrock-agentcore:${AWS_REGION}:aws:*"
+      ]
+    },
+    {
+      "Sid": "AnthropicModelSubscription",
+      "Effect": "Allow",
+      "Action": ["aws-marketplace:Subscribe", "aws-marketplace:ViewSubscriptions"],
+      "Resource": "*",
+      "Condition": {"ForAllValues:StringEquals": {"aws-marketplace:ProductId": [
+        "prod-6cyn7tgqazjhu", "prod-pjfguoisodbd6", "prod-e5xo6z26ie45g"]}}
+    },
+    {
+      "Sid": "ImagePull",
+      "Effect": "Allow",
+      "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"],
+      "Resource": "arn:aws:ecr:${AWS_REGION}:${ACCOUNT_ID}:repository/aiagent"
+    },
+    {
+      "Sid": "RuntimeLogs",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"],
+      "Resource": "arn:aws:logs:${AWS_REGION}:${ACCOUNT_ID}:log-group:/aws/bedrock-agentcore/runtimes/*"
+    },
+    {
+      "Sid": "TracesMetricsAndTokens",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:GetAuthorizationToken", "logs:DescribeLogGroups",
+        "xray:PutTraceSegments", "xray:PutTelemetryRecords", "xray:GetSamplingRules", "xray:GetSamplingTargets"
+      ],
       "Resource": "*"
     },
     {
+      "Sid": "RuntimeMetrics",
       "Effect": "Allow",
-      "Action": ["ecr:*", "logs:*", "xray:*", "cloudwatch:*"],
-      "Resource": "*"
+      "Action": "cloudwatch:PutMetricData",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"cloudwatch:namespace": "bedrock-agentcore"}}
     }
   ]
 }
