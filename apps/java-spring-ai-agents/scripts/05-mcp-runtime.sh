@@ -87,12 +87,31 @@ EOF
   "Statement": [
     {
       "Effect": "Allow",
-      "Action": ["ecr:*", "logs:*", "cloudwatch:*"],
+      "Action": ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"],
+      "Resource": "arn:aws:ecr:${AWS_REGION}:${ACCOUNT_ID}:repository/backoffice"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["ecr:GetAuthorizationToken", "logs:DescribeLogGroups"],
       "Resource": "*"
     },
     {
       "Effect": "Allow",
-      "Action": ["dynamodb:*"],
+      "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"],
+      "Resource": "arn:aws:logs:${AWS_REGION}:${ACCOUNT_ID}:log-group:/aws/bedrock-agentcore/runtimes/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "cloudwatch:PutMetricData",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"cloudwatch:namespace": "bedrock-agentcore"}}
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:DescribeTable", "dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query", "dynamodb:Scan",
+        "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:BatchWriteItem"
+      ],
       "Resource": [
         "arn:aws:dynamodb:${AWS_REGION}:${ACCOUNT_ID}:table/backoffice-*",
         "arn:aws:dynamodb:${AWS_REGION}:${ACCOUNT_ID}:table/backoffice-*/index/*"
@@ -142,10 +161,16 @@ VPC_ID=$(aws ec2 describe-vpcs \
     --query 'Vpcs[0].VpcId' --output text --no-cli-pager)
 echo "VPC: ${VPC_ID}"
 
+case "${AWS_REGION}" in
+  us-east-1) AZ_IDS="use1-az1,use1-az2,use1-az4" ;;
+  us-west-2) AZ_IDS="usw2-az1,usw2-az2,usw2-az3" ;;
+  *) AZ_IDS="*" ;;
+esac
+
 SUBNET_ID=$(aws ec2 describe-subnets \
     --filters "Name=vpc-id,Values=${VPC_ID}" \
               "Name=tag:aws-cdk:subnet-type,Values=Private" \
-              "Name=availability-zone-id,Values=use1-az1,use1-az2,use1-az4" \
+              "Name=availability-zone-id,Values=${AZ_IDS}" \
     --query 'Subnets[0].SubnetId' --output text --no-cli-pager)
 echo "Subnet: ${SUBNET_ID}"
 

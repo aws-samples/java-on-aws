@@ -454,7 +454,7 @@ Resources:
       - CodeBuildReportLambdaFunctionA3C396F7
       - CodeBuildStartLambdaFunction8349284F
     Properties:
-      ContentHash: "1797175532115"
+      ContentHash: "1797232120200"
       ProjectName:
         Ref: CodeBuildProjectA0FF5539
       ServiceToken:
@@ -1173,7 +1173,13 @@ Resources:
               - bedrock-agentcore:ConnectBrowserAutomationStream
               - bedrock-agentcore:ConnectBrowserLiveViewStream
             Effect: Allow
-            Resource: "*"
+            Resource:
+              - arn:aws:bedrock-agentcore:*:aws:browser/*
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:bedrock-agentcore:*:"
+                    - Ref: AWS::AccountId
+                    - :browser/*
             Sid: AgentCoreManagedBrowserStreams
           - Action:
               - bedrock-agentcore:GetBrowserSession
@@ -2148,8 +2154,6 @@ Resources:
                 iam:PassedToService:
                   - bedrock.amazonaws.com
                   - bedrock-agentcore.amazonaws.com
-                  - codebuild.amazonaws.com
-                  - ec2.amazonaws.com
                   - ecs.amazonaws.com
                   - ecs-tasks.amazonaws.com
                   - lambda.amazonaws.com
@@ -2160,57 +2164,83 @@ Resources:
                   - ""
                   - - "arn:aws:iam::"
                     - Ref: AWS::AccountId
-                    - :role/ai-jvm-analyzer*
+                    - :role/aiagent-agentcore-runtime-role
               - Fn::Join:
                   - ""
                   - - "arn:aws:iam::"
                     - Ref: AWS::AccountId
-                    - :role/aiagent*
+                    - :role/aiagent-eks-pod-role
               - Fn::Join:
                   - ""
                   - - "arn:aws:iam::"
                     - Ref: AWS::AccountId
-                    - :role/backoffice*
+                    - :role/aiagent-kb-role
               - Fn::Join:
                   - ""
                   - - "arn:aws:iam::"
                     - Ref: AWS::AccountId
-                    - :role/grafana*
+                    - :role/aiagent-lambda-role
               - Fn::Join:
                   - ""
                   - - "arn:aws:iam::"
                     - Ref: AWS::AccountId
-                    - :role/mcp*
+                    - :role/aiagent-runtime-role
               - Fn::Join:
                   - ""
                   - - "arn:aws:iam::"
                     - Ref: AWS::AccountId
-                    - :role/perf-analyzer*
+                    - :role/backoffice-role
               - Fn::Join:
                   - ""
                   - - "arn:aws:iam::"
                     - Ref: AWS::AccountId
-                    - :role/perf-collector*
+                    - :role/mcp-currency-role
               - Fn::Join:
                   - ""
                   - - "arn:aws:iam::"
                     - Ref: AWS::AccountId
-                    - :role/pyroscope*
+                    - :role/mcp-gateway-role
               - Fn::Join:
                   - ""
                   - - "arn:aws:iam::"
                     - Ref: AWS::AccountId
-                    - :role/service-role/unicorn*
+                    - :role/service-role/aiagent-ecs-infrastructure-role
               - Fn::Join:
                   - ""
                   - - "arn:aws:iam::"
                     - Ref: AWS::AccountId
-                    - :role/unicorn*
+                    - :role/service-role/aiagent-ecs-task-execution-role
               - Fn::Join:
                   - ""
                   - - "arn:aws:iam::"
                     - Ref: AWS::AccountId
-                    - :role/workshop*
+                    - :role/service-role/aiagent-ecs-task-role
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:iam::"
+                    - Ref: AWS::AccountId
+                    - :role/service-role/unicornstore-ecs-infrastructure-role
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:iam::"
+                    - Ref: AWS::AccountId
+                    - :role/service-role/unicornstore-ecs-task-execution-role
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:iam::"
+                    - Ref: AWS::AccountId
+                    - :role/service-role/unicornstore-ecs-task-role
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:iam::"
+                    - Ref: AWS::AccountId
+                    - :role/unicornstore-eks-pod-role
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:iam::"
+                    - Ref: AWS::AccountId
+                    - :role/workshop-bedrock-logging-role
+            Sid: PassWorkshopRoles
           - Action: iam:CreateServiceLinkedRole
             Condition:
               StringEquals:
@@ -2223,6 +2253,7 @@ Resources:
                   - runtime-identity.bedrock-agentcore.amazonaws.com
             Effect: Allow
             Resource: arn:aws:iam::*:role/aws-service-role/*
+            Sid: CreateServiceLinkedRoles
           - Action: iam:CreateRole
             Condition:
               StringEquals:
@@ -2249,13 +2280,19 @@ Resources:
                   - - "arn:aws:iam::"
                     - Ref: AWS::AccountId
                     - :role/mcp*
+            Sid: CreateBoundedRoles
           - Action:
-              - iam:AttachRolePolicy
               - iam:DeleteRole
               - iam:DeleteRolePolicy
-              - iam:DetachRolePolicy
               - iam:PutRolePolicy
-              - iam:UpdateAssumeRolePolicy
+            Condition:
+              StringEquals:
+                iam:PermissionsBoundary:
+                  Fn::Join:
+                    - ""
+                    - - "arn:aws:iam::"
+                      - Ref: AWS::AccountId
+                      - :policy/workshop-boundary
             Effect: Allow
             Resource:
               - Fn::Join:
@@ -2283,6 +2320,47 @@ Resources:
                   - - "arn:aws:iam::"
                     - Ref: AWS::AccountId
                     - :role/mcp-gateway-role
+            Sid: ManageBoundedRoles
+          - Action:
+              - iam:AttachRolePolicy
+              - iam:DetachRolePolicy
+            Condition:
+              StringEquals:
+                iam:PermissionsBoundary:
+                  Fn::Join:
+                    - ""
+                    - - "arn:aws:iam::"
+                      - Ref: AWS::AccountId
+                      - :policy/workshop-boundary
+                iam:PolicyARN: arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+            Effect: Allow
+            Resource:
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:iam::"
+                    - Ref: AWS::AccountId
+                    - :role/aiagent-kb-role
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:iam::"
+                    - Ref: AWS::AccountId
+                    - :role/aiagent-runtime-role
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:iam::"
+                    - Ref: AWS::AccountId
+                    - :role/backoffice-role
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:iam::"
+                    - Ref: AWS::AccountId
+                    - :role/mcp-currency-role
+              - Fn::Join:
+                  - ""
+                  - - "arn:aws:iam::"
+                    - Ref: AWS::AccountId
+                    - :role/mcp-gateway-role
+            Sid: AttachLambdaBasicExecution
         Version: "2012-10-17"
     Type: AWS::IAM::ManagedPolicy
   IdeSecurityGroup73B02454:
@@ -2336,6 +2414,7 @@ Resources:
                 aws-marketplace:ProductId: "false"
             Effect: Allow
             Resource: "*"
+            Sid: MarketplaceSubscribeAnthropic
           - Action:
               - acm:*
               - application-autoscaling:*
@@ -2519,6 +2598,7 @@ Resources:
                   - - "arn:aws:ssm:*:"
                     - Ref: AWS::AccountId
                     - :session/*
+            Sid: WorkshopServicesInAccount
           - Action:
               - aws-marketplace:Unsubscribe
               - aws-marketplace:ViewSubscriptions
@@ -2530,6 +2610,7 @@ Resources:
                   - prod-e5xo6z26ie45g
             Effect: Allow
             Resource: "*"
+            Sid: MarketplaceManageAnthropic
           - Action:
               - cloudfront:CreateCloudFrontOriginAccessIdentity
               - cloudfront:CreateDistribution
@@ -2539,6 +2620,7 @@ Resources:
                   Ref: AWS::AccountId
             Effect: Allow
             Resource: "*"
+            Sid: CloudFrontCreateInAccount
           - Action:
               - apigateway:*
               - cloudfront:*
@@ -2601,6 +2683,7 @@ Resources:
                   - - "arn:aws:ecs:*:"
                     - Ref: AWS::AccountId
                     - :task/*/*
+            Sid: WorkshopDataAndDelivery
           - Action:
               - acm:ListCertificates
               - apigateway:GET
@@ -2618,7 +2701,6 @@ Resources:
               - ecs:Describe*
               - ecs:List*
               - ecs:RegisterTaskDefinition
-              - eks:CreateCluster
               - eks:Describe*
               - eks:List*
               - elasticloadbalancing:Describe*
@@ -2631,7 +2713,6 @@ Resources:
               - logs:Describe*
               - rds:Describe*
               - s3:ListAllMyBuckets
-              - s3vectors:CreateVectorBucket
               - s3vectors:ListVectorBuckets
               - secretsmanager:ListSecrets
               - ssm:DescribeParameters
@@ -2639,6 +2720,7 @@ Resources:
               - tag:GetResources
             Effect: Allow
             Resource: "*"
+            Sid: ReadAndActionsWithoutResourceLevelPermissions
           - Action: ec2:RunInstances
             Condition:
               StringLike:
@@ -2655,6 +2737,7 @@ Resources:
                   - "*metal"
             Effect: Deny
             Resource: arn:aws:ec2:*:*:instance/*
+            Sid: DenyLargeInstances
           - Action:
               - dynamodb:PurchaseReservedCapacityOfferings
               - ec2:ModifyReservedInstances
@@ -2664,6 +2747,7 @@ Resources:
               - rds:PurchaseReservedDBInstancesOffering
             Effect: Deny
             Resource: "*"
+            Sid: DenyPurchases
         Version: "2012-10-17"
     Type: AWS::IAM::ManagedPolicy
   IdeWaitConditionCC35C186:
@@ -3180,7 +3264,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261213162532"
+            - "-20261214080840"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -3264,7 +3348,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261213162532"
+            - "-20261214080840"
       LoggingConfiguration:
         DestinationBucketName:
           Ref: WorkshopBucketAccessLogs476BAB88

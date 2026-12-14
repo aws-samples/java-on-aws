@@ -8,7 +8,10 @@
 				"bedrock-agentcore:ConnectBrowserAutomationStream",
 				"bedrock-agentcore:ConnectBrowserLiveViewStream"
 			],
-			"Resource": "*"
+			"Resource": [
+				"arn:aws:bedrock-agentcore:*:aws:browser/*",
+				"arn:aws:bedrock-agentcore:*:{{.AccountId}}:browser/*"
+			]
 		},
 		{
 			"Sid": "AgentCoreManagedBrowser",

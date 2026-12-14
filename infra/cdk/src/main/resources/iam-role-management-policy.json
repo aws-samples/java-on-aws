@@ -2,28 +2,32 @@
   "Version": "2012-10-17",
   "Statement": [
     {
+      "Sid": "PassWorkshopRoles",
       "Effect": "Allow",
       "Action": "iam:PassRole",
       "Resource": [
-        "arn:aws:iam::{{.AccountId}}:role/unicorn*",
-        "arn:aws:iam::{{.AccountId}}:role/service-role/unicorn*",
-        "arn:aws:iam::{{.AccountId}}:role/ai-jvm-analyzer*",
-        "arn:aws:iam::{{.AccountId}}:role/perf-analyzer*",
-        "arn:aws:iam::{{.AccountId}}:role/perf-collector*",
-        "arn:aws:iam::{{.AccountId}}:role/pyroscope*",
-        "arn:aws:iam::{{.AccountId}}:role/grafana*",
-        "arn:aws:iam::{{.AccountId}}:role/workshop*",
-        "arn:aws:iam::{{.AccountId}}:role/aiagent*",
-        "arn:aws:iam::{{.AccountId}}:role/mcp*",
-        "arn:aws:iam::{{.AccountId}}:role/backoffice*"
+        "arn:aws:iam::{{.AccountId}}:role/aiagent-kb-role",
+        "arn:aws:iam::{{.AccountId}}:role/aiagent-runtime-role",
+        "arn:aws:iam::{{.AccountId}}:role/mcp-gateway-role",
+        "arn:aws:iam::{{.AccountId}}:role/mcp-currency-role",
+        "arn:aws:iam::{{.AccountId}}:role/backoffice-role",
+        "arn:aws:iam::{{.AccountId}}:role/aiagent-agentcore-runtime-role",
+        "arn:aws:iam::{{.AccountId}}:role/aiagent-eks-pod-role",
+        "arn:aws:iam::{{.AccountId}}:role/aiagent-lambda-role",
+        "arn:aws:iam::{{.AccountId}}:role/service-role/aiagent-ecs-infrastructure-role",
+        "arn:aws:iam::{{.AccountId}}:role/service-role/aiagent-ecs-task-execution-role",
+        "arn:aws:iam::{{.AccountId}}:role/service-role/aiagent-ecs-task-role",
+        "arn:aws:iam::{{.AccountId}}:role/unicornstore-eks-pod-role",
+        "arn:aws:iam::{{.AccountId}}:role/service-role/unicornstore-ecs-infrastructure-role",
+        "arn:aws:iam::{{.AccountId}}:role/service-role/unicornstore-ecs-task-execution-role",
+        "arn:aws:iam::{{.AccountId}}:role/service-role/unicornstore-ecs-task-role",
+        "arn:aws:iam::{{.AccountId}}:role/workshop-bedrock-logging-role"
       ],
       "Condition": {
         "StringEquals": {
           "iam:PassedToService": [
             "bedrock.amazonaws.com",
             "bedrock-agentcore.amazonaws.com",
-            "codebuild.amazonaws.com",
-            "ec2.amazonaws.com",
             "ecs.amazonaws.com",
             "ecs-tasks.amazonaws.com",
             "lambda.amazonaws.com",
@@ -33,6 +37,7 @@
       }
     },
     {
+      "Sid": "CreateServiceLinkedRoles",
       "Effect": "Allow",
       "Action": "iam:CreateServiceLinkedRole",
       "Resource": "arn:aws:iam::*:role/aws-service-role/*",
@@ -50,6 +55,7 @@
       }
     },
     {
+      "Sid": "CreateBoundedRoles",
       "Effect": "Allow",
       "Action": "iam:CreateRole",
       "Resource": [
@@ -64,14 +70,12 @@
       }
     },
     {
+      "Sid": "ManageBoundedRoles",
       "Effect": "Allow",
       "Action": [
         "iam:DeleteRole",
         "iam:PutRolePolicy",
-        "iam:DeleteRolePolicy",
-        "iam:AttachRolePolicy",
-        "iam:DetachRolePolicy",
-        "iam:UpdateAssumeRolePolicy"
+        "iam:DeleteRolePolicy"
       ],
       "Resource": [
         "arn:aws:iam::{{.AccountId}}:role/aiagent-kb-role",
@@ -79,7 +83,33 @@
         "arn:aws:iam::{{.AccountId}}:role/mcp-gateway-role",
         "arn:aws:iam::{{.AccountId}}:role/mcp-currency-role",
         "arn:aws:iam::{{.AccountId}}:role/backoffice-role"
-      ]
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::{{.AccountId}}:policy/workshop-boundary"
+        }
+      }
+    },
+    {
+      "Sid": "AttachLambdaBasicExecution",
+      "Effect": "Allow",
+      "Action": [
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy"
+      ],
+      "Resource": [
+        "arn:aws:iam::{{.AccountId}}:role/aiagent-kb-role",
+        "arn:aws:iam::{{.AccountId}}:role/aiagent-runtime-role",
+        "arn:aws:iam::{{.AccountId}}:role/mcp-gateway-role",
+        "arn:aws:iam::{{.AccountId}}:role/mcp-currency-role",
+        "arn:aws:iam::{{.AccountId}}:role/backoffice-role"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::{{.AccountId}}:policy/workshop-boundary",
+          "iam:PolicyARN": "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        }
+      }
     }
   ]
 }

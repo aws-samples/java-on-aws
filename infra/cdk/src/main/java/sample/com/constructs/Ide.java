@@ -250,7 +250,8 @@ public class Ide extends Construct {
             if ("java-spring-ai-agents".equals(props.getTemplateType())
                 || "java-ai-agents".equals(props.getTemplateType())
                 || "java-ai-agents-advanced".equals(props.getTemplateType())) {
-                String agentCoreManagedToolsPolicyJson = loadFile("/agentcore-managed-tools-policy.json");
+                String agentCoreManagedToolsPolicyJson = loadFile("/agentcore-managed-tools-policy.json")
+                    .replace("{{.AccountId}}", Aws.ACCOUNT_ID);
                 var agentCoreManagedToolsPolicyDocument = PolicyDocument.fromJson(
                     new JSONObject(agentCoreManagedToolsPolicyJson).toMap());
                 var agentCoreManagedToolsPolicy = ManagedPolicy.Builder.create(this, "AgentCoreManagedToolsPolicy")
