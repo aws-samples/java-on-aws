@@ -6,7 +6,7 @@ set -Eeuo pipefail
 WS_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${WS_SCRIPT_DIR}/runtime.sh"
 ws_begin_run 'Java on AWS - Containers' "${WS_SCRIPT_DIR}/reports/java-on-aws" 5 "$@"
-ws_set_executable_total 218
+ws_set_executable_total 230
 ws_set_default_timeout 600
 ws_source_environment '/etc/profile.d/workshop.sh'
 
@@ -172,6 +172,11 @@ docker push ${ECR_URI}:01-multi-stage
 docker push ${ECR_URI}:latest
 docker images unicorn-store-spring
 WS_TEST_BLOCK_50_13
+
+ws_run_block 14 'Pushing to Amazon ECR' '3. Verify that the image is in the ECR repository unicorn-store-spring, with its tags and size:' 212 213 'bash' '' <<'WS_TEST_BLOCK_50_14'
+aws ecr describe-images --repository-name unicorn-store-spring --no-cli-pager \
+  | jq -r '.imageDetails[] | "\(.imageTags // [] | join(",")) \(.imageSizeInBytes / 1048576 | floor) MB"'
+WS_TEST_BLOCK_50_14
 
 ws_end_page
 
@@ -427,13 +432,19 @@ WS_TEST_BLOCK_120_14
 
 ws_skip_block 15 'Testing the application' 'You should see a response like:' 363 369 'json' '' 'copy action disabled'
 
-ws_skip_block 16 'Viewing nodes with eks-node-viewer' 'Open a new terminal window and run eks-node-viewer to view the state of the nodes:' 381 381 'bash' '' 'interactive terminal UI'
+ws_run_block 16 'Exploring Amazon EKS' 'Check the cluster version and status, and the nodes that run the application:' 377 379 'bash' '' <<'WS_TEST_BLOCK_120_16'
+aws eks describe-cluster --name workshop-eks --no-cli-pager \
+  --query 'cluster.{name:name,version:version,status:status,platformVersion:platformVersion}' --output table
+kubectl get nodes -o wide
+WS_TEST_BLOCK_120_16
 
-ws_run_block 17 'Accessing application logs' 'Get the logs from the running pod:' 391 391 'bash' '' <<'WS_TEST_BLOCK_120_17'
+ws_skip_block 17 'Viewing nodes with eks-node-viewer' 'Open a new terminal window and run eks-node-viewer to view the state of the nodes:' 387 387 'bash' '' 'interactive terminal UI'
+
+ws_run_block 18 'Accessing application logs' 'Get the logs from the running pod:' 397 397 'bash' '' <<'WS_TEST_BLOCK_120_18'
 kubectl logs -l app=unicorn-store-spring -n unicorn-store-spring
-WS_TEST_BLOCK_120_17
+WS_TEST_BLOCK_120_18
 
-ws_skip_block 18 'Using k9s' 'k9s is a terminal-based UI to interact with your Kubernetes clusters:' 399 399 'bash' '' 'interactive terminal UI'
+ws_skip_block 19 'Using k9s' 'k9s is a terminal-based UI to interact with your Kubernetes clusters:' 405 405 'bash' '' 'interactive terminal UI'
 
 ws_end_page
 
@@ -562,13 +573,13 @@ fi
 echo "${SVC_URL}" > ~/environment/.workshop-svc-url-ecs
 WS_TEST_BLOCK_140_6
 
-ws_run_block 7 'Testing the application' '1. Load the service URL:' 450 452 'bash' '' <<'WS_TEST_BLOCK_140_7'
+ws_run_block 7 'Testing the application' '1. Load the service URL:' 448 450 'bash' '' <<'WS_TEST_BLOCK_140_7'
 SVC_URL=$(cat ~/environment/.workshop-svc-url-ecs)
 echo ${SVC_URL}
 curl -s ${SVC_URL} && echo
 WS_TEST_BLOCK_140_7
 
-ws_run_block 8 'Testing the application' '2. Test the application:' 458 465 'bash' '' <<'WS_TEST_BLOCK_140_8'
+ws_run_block 8 'Testing the application' '2. Test the application:' 456 463 'bash' '' <<'WS_TEST_BLOCK_140_8'
 curl -s --request POST ${SVC_URL}/unicorns \
   --header 'Content-Type: application/json' \
   --data-raw '{
@@ -579,9 +590,14 @@ curl -s --request POST ${SVC_URL}/unicorns \
 }' | jq
 WS_TEST_BLOCK_140_8
 
-ws_skip_block 9 'Testing the application' 'You should see a response like:' 471 477 'json' '' 'copy action disabled'
+ws_skip_block 9 'Testing the application' 'You should see a response like:' 469 475 'json' '' 'copy action disabled'
 
-ws_run_block 10 'Accessing application logs' 'Get the logs from the running task:' 489 497 'bash' '' <<'WS_TEST_BLOCK_140_10'
+ws_run_block 10 'Exploring Amazon ECS' 'Check the service status and its running tasks:' 483 484 'bash' '' <<'WS_TEST_BLOCK_140_10'
+aws ecs describe-services --cluster unicorn-store-spring --services unicorn-store-spring --no-cli-pager \
+  --query 'services[0].{status:status,desired:desiredCount,running:runningCount,taskDefinition:taskDefinition}' --output table
+WS_TEST_BLOCK_140_10
+
+ws_run_block 11 'Accessing application logs' 'Get the logs from the running task:' 492 500 'bash' '' <<'WS_TEST_BLOCK_140_11'
 TASK_ARN=$(aws ecs list-tasks --cluster unicorn-store-spring --service-name unicorn-store-spring \
   --query 'taskArns[0]' --output text --no-cli-pager)
 TASK_ID=$(echo ${TASK_ARN} | cut -d'/' -f3)
@@ -591,9 +607,9 @@ aws logs get-log-events \
   --limit 50 \
   --no-cli-pager \
   | jq -r '.events[].message'
-WS_TEST_BLOCK_140_10
+WS_TEST_BLOCK_140_11
 
-ws_skip_block 11 'Using e1s' 'Open a new terminal window and run e1s to view the state of the Amazon ECS cluster:' 517 517 'bash' '' 'interactive terminal UI'
+ws_skip_block 12 'Using e1s' 'Open a new terminal window and run e1s to view the state of the Amazon ECS cluster:' 510 510 'bash' '' 'interactive terminal UI'
 
 ws_end_page
 
@@ -835,7 +851,7 @@ sed -i 's/Welcome to the Unicorn Store.*/Welcome to the Unicorn Store - from Cus
   src/main/java/com/unicorn/store/controller/UnicornController.java
 WS_TEST_BLOCK_220_1
 
-ws_run_block 2 'Changing the Dockerfile' 'Create the optimized Dockerfile:' 40 82 'dockerfile' '' <<'WS_TEST_BLOCK_220_2'
+ws_run_block 2 'Changing the Dockerfile' 'Create the optimized Dockerfile:' 40 78 'dockerfile' '' <<'WS_TEST_BLOCK_220_2'
 cat <<'EOF' > ~/environment/unicorn-store-spring/Dockerfile
 FROM public.ecr.aws/docker/library/maven:3-amazoncorretto-25-al2023 AS builder
 
@@ -853,10 +869,6 @@ RUN jdeps --ignore-missing-deps \
     --multi-release 25 --print-module-deps \
     --class-path="target/BOOT-INF/lib/*" \
     target/store-spring.jar > jre-deps.info
-
-# Add jdk.crypto.ec for TLS 1.3 support
-RUN truncate --size -1 jre-deps.info && \
-    echo ",jdk.crypto.ec" >> jre-deps.info && cat jre-deps.info
 
 # Create custom JRE with only required modules
 RUN export JAVA_TOOL_OPTIONS="-Djdk.lang.Process.launchMechanism=vfork" && \
@@ -881,7 +893,7 @@ ENTRYPOINT ["./custom-jre/bin/java", "-jar", "-Dserver.port=8080", "/store-sprin
 EOF
 WS_TEST_BLOCK_220_2
 
-ws_run_block 3 'Building the container image' 'Building the container image' 96 105 'bash' '' <<'WS_TEST_BLOCK_220_3'
+ws_run_block 3 'Building the container image' 'Building the container image' 91 100 'bash' '' <<'WS_TEST_BLOCK_220_3'
 cd ~/environment/unicorn-store-spring
 aws ecr get-login-password --region ${AWS_REGION} \
   | docker login --username AWS --password-stdin ${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
@@ -894,36 +906,36 @@ docker push ${ECR_URI}:03-custom-jre
 docker push ${ECR_URI}:latest
 WS_TEST_BLOCK_220_3
 
-ws_run_block 4 'Re-deploying the application' 'After pushing the new image to ECR, restart the deployment of the application:' 116 118 'bash' 'eks' <<'WS_TEST_BLOCK_220_4'
+ws_run_block 4 'Re-deploying the application' 'After pushing the new image to ECR, restart the deployment of the application:' 111 113 'bash' 'eks' <<'WS_TEST_BLOCK_220_4'
 kubectl rollout restart deployment unicorn-store-spring -n unicorn-store-spring
 kubectl rollout status deployment unicorn-store-spring -n unicorn-store-spring --timeout=300s
 sleep 15
 WS_TEST_BLOCK_220_4
 
-ws_run_block 5 'Re-deploying the application' '> Deployment takes around 2 minutes.' 127 127 'bash' 'ecs' <<'WS_TEST_BLOCK_220_5'
+ws_run_block 5 'Re-deploying the application' '> Deployment takes around 2 minutes.' 122 122 'bash' 'ecs' <<'WS_TEST_BLOCK_220_5'
 ~/java-on-aws/infra/scripts/test/ecs-redeploy.sh unicorn-store-spring unicorn-store-spring
 WS_TEST_BLOCK_220_5
 
-ws_run_block 6 'Testing the application' 'Testing the application' 141 143 'bash' 'eks' <<'WS_TEST_BLOCK_220_6'
+ws_run_block 6 'Testing the application' 'Testing the application' 136 138 'bash' 'eks' <<'WS_TEST_BLOCK_220_6'
 SVC_URL=http://$(kubectl get ingress unicorn-store-spring -n unicorn-store-spring \
   -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
 curl --location --request GET ${SVC_URL}'/' --header 'Content-Type: application/json'; echo
 WS_TEST_BLOCK_220_6
 
-ws_run_block 7 'Testing the application' 'Testing the application' 150 151 'bash' 'ecs' <<'WS_TEST_BLOCK_220_7'
+ws_run_block 7 'Testing the application' 'Testing the application' 145 146 'bash' 'ecs' <<'WS_TEST_BLOCK_220_7'
 SVC_URL=$(cat ~/environment/.workshop-svc-url-ecs)
 curl --location --request GET ${SVC_URL}'/' --header 'Content-Type: application/json'; echo
 WS_TEST_BLOCK_220_7
 
-ws_skip_block 8 'Testing the application' 'Expected output:' 160 160 '' '' 'informational block without language'
+ws_skip_block 8 'Testing the application' 'Expected output:' 155 155 '' '' 'informational block without language'
 
-ws_run_block 9 'Retrieving the results' 'Retrieve the startup time:' 171 173 'bash' 'eks' <<'WS_TEST_BLOCK_220_9'
+ws_run_block 9 'Retrieving the results' 'Retrieve the startup time:' 166 168 'bash' 'eks' <<'WS_TEST_BLOCK_220_9'
 kubectl logs $(kubectl get pods -n unicorn-store-spring -o json \
   | jq --raw-output '.items[0].metadata.name') -n unicorn-store-spring \
   | grep "Started StoreApplication"
 WS_TEST_BLOCK_220_9
 
-ws_run_block 10 'Retrieving the results' 'Retrieving the results' 180 187 'bash' 'ecs' <<'WS_TEST_BLOCK_220_10'
+ws_run_block 10 'Retrieving the results' 'Retrieving the results' 175 182 'bash' 'ecs' <<'WS_TEST_BLOCK_220_10'
 TASK_ARN=$(aws ecs list-tasks --cluster unicorn-store-spring --service-name unicorn-store-spring \
   --query 'taskArns[0]' --output text --no-cli-pager)
 TASK_ID=$(echo ${TASK_ARN} | cut -d'/' -f3)
@@ -1005,36 +1017,42 @@ sudo soci -n moby create --force "${ECR_URI}:04-soci"
 sudo soci -n moby push "${ECR_URI}:04-soci"
 WS_TEST_BLOCK_225_4
 
-ws_run_block 5 'Re-deploying the application' 'For EKS, ensure your nodes support SOCI. See Introducing Seekable OCI parallel pull mode for Amazon EKS for setup instructions.' 137 139 'bash' 'eks' <<'WS_TEST_BLOCK_225_5'
+ws_run_block 5 'Creating and pushing SOCI indexes' 'Verify that the SOCI index is stored in Amazon ECR next to the image:' 126 128 'bash' '' <<'WS_TEST_BLOCK_225_5'
+aws ecr describe-images --repository-name unicorn-store-spring --no-cli-pager \
+  | jq -r '.imageDetails[] | "\(.imageTags // ["(untagged)"] | join(",")) \(.artifactMediaType // .imageManifestMediaType)"' \
+  | grep -i soci
+WS_TEST_BLOCK_225_5
+
+ws_run_block 6 'Re-deploying the application' 'For EKS, ensure your nodes support SOCI. See Introducing Seekable OCI parallel pull mode for Amazon EKS for setup instructions.' 141 143 'bash' 'eks' <<'WS_TEST_BLOCK_225_6'
 kubectl rollout restart deployment unicorn-store-spring -n unicorn-store-spring
 kubectl rollout status deployment unicorn-store-spring -n unicorn-store-spring --timeout=300s
 sleep 15
-WS_TEST_BLOCK_225_5
-
-ws_run_block 6 'Re-deploying the application' 'ECS with Fargate automatically uses SOCI indexes when available.' 150 150 'bash' 'ecs' <<'WS_TEST_BLOCK_225_6'
-~/java-on-aws/infra/scripts/test/ecs-redeploy.sh unicorn-store-spring unicorn-store-spring
 WS_TEST_BLOCK_225_6
 
-ws_run_block 7 'Testing the application' 'Testing the application' 164 166 'bash' 'eks' <<'WS_TEST_BLOCK_225_7'
+ws_run_block 7 'Re-deploying the application' 'ECS with Fargate automatically uses SOCI indexes when available.' 154 154 'bash' 'ecs' <<'WS_TEST_BLOCK_225_7'
+~/java-on-aws/infra/scripts/test/ecs-redeploy.sh unicorn-store-spring unicorn-store-spring
+WS_TEST_BLOCK_225_7
+
+ws_run_block 8 'Testing the application' 'Testing the application' 168 170 'bash' 'eks' <<'WS_TEST_BLOCK_225_8'
 SVC_URL=http://$(kubectl get ingress unicorn-store-spring -n unicorn-store-spring \
   -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
 curl --location --request GET ${SVC_URL}'/' --header 'Content-Type: application/json'; echo
-WS_TEST_BLOCK_225_7
-
-ws_run_block 8 'Testing the application' 'Testing the application' 173 174 'bash' 'ecs' <<'WS_TEST_BLOCK_225_8'
-SVC_URL=$(cat ~/environment/.workshop-svc-url-ecs)
-curl --location --request GET ${SVC_URL}'/' --header 'Content-Type: application/json'; echo
 WS_TEST_BLOCK_225_8
 
-ws_skip_block 9 'Testing the application' 'Expected output:' 183 183 '' '' 'informational block without language'
+ws_run_block 9 'Testing the application' 'Testing the application' 177 178 'bash' 'ecs' <<'WS_TEST_BLOCK_225_9'
+SVC_URL=$(cat ~/environment/.workshop-svc-url-ecs)
+curl --location --request GET ${SVC_URL}'/' --header 'Content-Type: application/json'; echo
+WS_TEST_BLOCK_225_9
 
-ws_run_block 10 'Retrieving the results' 'Retrieve the startup time:' 194 196 'bash' 'eks' <<'WS_TEST_BLOCK_225_10'
+ws_skip_block 10 'Testing the application' 'Expected output:' 187 187 '' '' 'informational block without language'
+
+ws_run_block 11 'Retrieving the results' 'Retrieve the startup time:' 198 200 'bash' 'eks' <<'WS_TEST_BLOCK_225_11'
 kubectl logs $(kubectl get pods -n unicorn-store-spring -o json \
   | jq --raw-output '.items[0].metadata.name') -n unicorn-store-spring \
   | grep "Started StoreApplication"
-WS_TEST_BLOCK_225_10
+WS_TEST_BLOCK_225_11
 
-ws_run_block 11 'Retrieving the results' 'Retrieving the results' 203 210 'bash' 'ecs' <<'WS_TEST_BLOCK_225_11'
+ws_run_block 12 'Retrieving the results' 'Retrieving the results' 207 214 'bash' 'ecs' <<'WS_TEST_BLOCK_225_12'
 TASK_ARN=$(aws ecs list-tasks --cluster unicorn-store-spring --service-name unicorn-store-spring \
   --query 'taskArns[0]' --output text --no-cli-pager)
 TASK_ID=$(echo ${TASK_ARN} | cut -d'/' -f3)
@@ -1043,7 +1061,7 @@ aws logs get-log-events \
   --log-stream-name "ecs/Main/${TASK_ID}" \
   --no-cli-pager \
   | jq -r '.events[].message' | grep "Started StoreApplication"
-WS_TEST_BLOCK_225_11
+WS_TEST_BLOCK_225_12
 
 ws_end_page
 
@@ -2189,20 +2207,28 @@ curl -s -u "admin:${GRAFANA_PASSWORD}" \
   | jq '.data.groups[].rules[] | select(.name | startswith("ServiceLatency-")) | {name, state, lastEvaluation}'
 WS_TEST_BLOCK_314_4
 
-ws_run_block 5 'Driving the regression' 'The application code does not change. We just give it more traffic than it can handle:' 181 184 'bash' '' <<'WS_TEST_BLOCK_314_5'
+ws_run_block 5 'Driving the regression' 'The application code does not change. We just give it more traffic than it can handle:' 181 185 'bash' '' <<'WS_TEST_BLOCK_314_5'
 LOAD_PLATFORM=eks
 ALERT_LOAD_START=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+echo "${ALERT_LOAD_START}" > /tmp/alert-load-start
 SVC_URL=$(~/java-on-aws/infra/scripts/test/getsvcurl.sh "${LOAD_PLATFORM}")
 ~/java-on-aws/infra/scripts/test/benchmark.sh "${SVC_URL}" 240 200
 WS_TEST_BLOCK_314_5
 
-ws_run_block 6 'Driving the regression' 'About a minute after the metric stays above 1 second, the alert transitions:' 198 200 'bash' '' <<'WS_TEST_BLOCK_314_6'
+ws_run_block 6 'Driving the regression' 'Driving the regression' 193 196 'bash' '' <<'WS_TEST_BLOCK_314_6'
+LOAD_PLATFORM=eks
+ALERT_LOAD_START=$(cat /tmp/alert-load-start)
+GRAFANA_URL=http://$(kubectl get svc grafana -n monitoring -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+GRAFANA_PASSWORD=$(kubectl get secret grafana-admin -n monitoring -o jsonpath='{.data.password}' | base64 --decode)
+WS_TEST_BLOCK_314_6
+
+ws_run_block 7 'Driving the regression' 'About a minute after the metric stays above 1 second, the alert transitions:' 206 208 'bash' '' <<'WS_TEST_BLOCK_314_7'
 curl -s -u "admin:${GRAFANA_PASSWORD}" \
   "${GRAFANA_URL}/api/prometheus/grafana/api/v1/rules" \
   | jq '.data.groups[].rules[] | select(.name | startswith("ServiceLatency-")) | {name, state, alerts}'
-WS_TEST_BLOCK_314_6
+WS_TEST_BLOCK_314_7
 
-ws_run_block 7 'The webhook fires' 'The analyzer'"'"'s logs catch the webhook landing and run the four-lane pipeline against the workload:' 212 224 'bash' '' <<'WS_TEST_BLOCK_314_7'
+ws_run_block 8 'The webhook fires' 'The analyzer'"'"'s logs catch the webhook landing and run the four-lane pipeline against the workload:' 220 232 'bash' '' <<'WS_TEST_BLOCK_314_8'
 (
   SINCE="${ALERT_LOAD_START:-$(date -u -d '-15 min' +"%Y-%m-%dT%H:%M:%SZ")}"
   kubectl logs -n monitoring -l app=perf-analyzer --tail=-1 --since-time="${SINCE}" -f &
@@ -2216,13 +2242,13 @@ ws_run_block 7 'The webhook fires' 'The analyzer'"'"'s logs catch the webhook la
     sleep 10
   done
 )
-WS_TEST_BLOCK_314_7
+WS_TEST_BLOCK_314_8
 
-ws_skip_block 8 'The webhook fires' 'A real run under 200 rps looks like this:' 230 242 '' '' 'informational block without language'
+ws_skip_block 9 'The webhook fires' 'A real run under 200 rps looks like this:' 238 250 '' '' 'informational block without language'
 
-ws_skip_block 9 'The webhook fires' 'The Bedrock report is sharp anyway — Pyroscope alone is enough to identify the root cause when it'"'"'s bad enough to crash the pod:' 252 285 '' '' 'informational block without language'
+ws_skip_block 10 'The webhook fires' 'The Bedrock report is sharp anyway — Pyroscope alone is enough to identify the root cause when it'"'"'s bad enough to crash the pod:' 260 293 '' '' 'informational block without language'
 
-ws_run_block 10 'Reading the auto-generated report' 'Reading the auto-generated report' 293 301 'bash' '' <<'WS_TEST_BLOCK_314_10'
+ws_run_block 11 'Reading the auto-generated report' 'Reading the auto-generated report' 301 309 'bash' '' <<'WS_TEST_BLOCK_314_11'
 S3_BUCKET=$(aws ssm get-parameter --name workshop-bucket-name --query 'Parameter.Value' --output text --no-cli-pager)
 LATEST=$(aws s3 ls s3://${S3_BUCKET}/perf-platform/analysis/${LOAD_PLATFORM}/unicorn-store-spring/ --recursive \
   2>/dev/null | grep analysis.md | sort | tail -1 | awk '{print $4}' || true)
@@ -2232,9 +2258,9 @@ LOCAL_FILE=~/environment/incident-analysis-${ANALYSIS_ID}.md
 aws s3 cp s3://${S3_BUCKET}/${LATEST} ${LOCAL_FILE} --no-cli-pager
 echo "📄 Local file: ${LOCAL_FILE}"
 echo "🔗 S3 console: https://${AWS_REGION}.console.aws.amazon.com/s3/buckets/${S3_BUCKET}?prefix=$(dirname ${LATEST})/"
-WS_TEST_BLOCK_314_10
+WS_TEST_BLOCK_314_11
 
-ws_skip_block 11 'Reading the auto-generated report' 'Open the downloaded report in the IDE:' 307 307 'bash' '' 'opens the report in the IDE'
+ws_skip_block 12 'Reading the auto-generated report' 'Open the downloaded report in the IDE:' 315 315 'bash' '' 'opens the report in the IDE'
 
 ws_end_page
 
@@ -2431,19 +2457,40 @@ sleep 2
 curl --location --request GET ${SVC_URL}'/api/threads/count' --header 'Content-Type: application/json'; echo
 WS_TEST_BLOCK_323_5
 
-ws_run_block 6 'Stopping the threads' '1. Stop the threads and return the alert to normal state:' 133 136 'bash' 'eks' <<'WS_TEST_BLOCK_323_6'
+ws_run_block 6 'Reviewing the analysis' '1. Approximately one minute later, the workshop bucket in Amazon S3 holds a folder per ECS task and EKS pod under thread-dumps/, each with the thread dump (.txt) and its analysis in Markdown (analysis.md). Wait for the analysis and list the files:' 114 125 'bash' '' <<'WS_TEST_BLOCK_323_6'
+S3_BUCKET=$(aws ssm get-parameter --name workshop-bucket-name --query 'Parameter.Value' --output text --no-cli-pager)
+SINCE=$(date -u -d '-10 min' +"%Y-%m-%dT%H:%M:%S")
+LATEST=""
+for attempt in {1..30}; do
+  LATEST=$(aws s3api list-objects-v2 --bucket "${S3_BUCKET}" --prefix thread-dumps/ --no-cli-pager \
+    --query "sort_by(Contents[?LastModified>='${SINCE}' && ends_with(Key, '_analysis.md')] || \`[]\`, &LastModified)[-1].Key" \
+    --output text)
+  [[ -n "${LATEST}" && "${LATEST}" != "None" ]] && break
+  sleep 10
+done
+[[ -n "${LATEST}" && "${LATEST}" != "None" ]] || { echo "No thread dump analysis within 5 minutes" >&2; false; }
+aws s3 ls s3://${S3_BUCKET}/thread-dumps/ --recursive
+WS_TEST_BLOCK_323_6
+
+ws_run_block 7 'Reviewing the analysis' '2. Download the latest analysis:' 131 131 'bash' '' <<'WS_TEST_BLOCK_323_7'
+aws s3 cp "s3://${S3_BUCKET}/${LATEST}" ~/environment/thread-dump-analysis.md --no-cli-pager
+WS_TEST_BLOCK_323_7
+
+ws_skip_block 8 'Reviewing the analysis' '3. Open the file in the IDE:' 137 137 'bash' '' 'opens the report in the IDE'
+
+ws_run_block 9 'Stopping the threads' '1. Stop the threads and return the alert to normal state:' 152 155 'bash' 'eks' <<'WS_TEST_BLOCK_323_9'
 SVC_URL=http://$(kubectl get ingress unicorn-store-spring -n unicorn-store-spring -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
 curl --location --request POST ${SVC_URL}'/api/threads/stop' --header 'Content-Type: application/json'; echo
 sleep 2
 curl --location --request GET ${SVC_URL}'/api/threads/count' --header 'Content-Type: application/json'; echo
-WS_TEST_BLOCK_323_6
+WS_TEST_BLOCK_323_9
 
-ws_run_block 7 'Stopping the threads' 'Stopping the threads' 143 146 'bash' 'ecs' <<'WS_TEST_BLOCK_323_7'
+ws_run_block 10 'Stopping the threads' 'Stopping the threads' 162 165 'bash' 'ecs' <<'WS_TEST_BLOCK_323_10'
 SVC_URL=$(cat ~/environment/.workshop-svc-url-ecs)
 curl --location --request POST ${SVC_URL}'/api/threads/stop' --header 'Content-Type: application/json'; echo
 sleep 2
 curl --location --request GET ${SVC_URL}'/api/threads/count' --header 'Content-Type: application/json'; echo
-WS_TEST_BLOCK_323_7
+WS_TEST_BLOCK_323_10
 
 ws_end_page
 
@@ -2488,7 +2535,7 @@ ENTRYPOINT ["java", "-jar", "-Dserver.port=8080", "/store-spring.jar"]
 EOF
 WS_TEST_BLOCK_341_2
 
-ws_run_block 3 'Building the Container Image' 'Build and push the image:' 62 72 'bash' '' <<'WS_TEST_BLOCK_341_3'
+ws_run_block 3 'Building the container image' 'Build and push the image:' 62 72 'bash' '' <<'WS_TEST_BLOCK_341_3'
 cd ~/environment/unicorn-store-spring
 aws ecr get-login-password --region ${AWS_REGION} \
   | docker login --username AWS --password-stdin ${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
@@ -2571,7 +2618,7 @@ yq eval 'del(.spec.template.spec.containers[0].env[] | select(.name == "CLUSTER"
 yq eval '.spec.template.spec.containers[0].env += [{"name": "CLUSTER", "value": "workshop-eks"}]' -i ~/environment/unicorn-store-spring/k8s/deployment.yaml
 WS_TEST_BLOCK_341_8
 
-ws_run_block 9 'Deploying the Application' 'Deploy with profiling enabled:' 202 204 'bash' '' <<'WS_TEST_BLOCK_341_9'
+ws_run_block 9 'Deploying the application' 'Deploy with profiling enabled:' 202 204 'bash' '' <<'WS_TEST_BLOCK_341_9'
 kubectl apply -f ~/environment/unicorn-store-spring/k8s/deployment.yaml
 kubectl rollout status deployment unicorn-store-spring -n unicorn-store-spring --timeout=300s
 sleep 15
@@ -2591,7 +2638,7 @@ curl -s --request POST ${SVC_URL}/unicorns \
 }' | jq
 WS_TEST_BLOCK_341_10
 
-ws_run_block 11 'Verifying the Results' '1. Check that profiling started:' 230 239 'bash' '' <<'WS_TEST_BLOCK_341_11'
+ws_run_block 11 'Verifying the results' '1. Check that profiling started:' 230 239 'bash' '' <<'WS_TEST_BLOCK_341_11'
 for attempt in {1..12}; do
   POD_NAME=$(kubectl get pods -n unicorn-store-spring --field-selector=status.phase=Running \
     -o jsonpath='{.items[0].metadata.name}')
@@ -2604,7 +2651,7 @@ for attempt in {1..12}; do
 done
 WS_TEST_BLOCK_341_11
 
-ws_run_block 12 'Verifying the Results' '2. Verify profiling files in S3:' 249 258 'bash' '' <<'WS_TEST_BLOCK_341_12'
+ws_run_block 12 'Verifying the results' '2. Verify profiling files in S3:' 249 258 'bash' '' <<'WS_TEST_BLOCK_341_12'
 S3_BUCKET=$(aws ssm get-parameter --name workshop-bucket-name --query 'Parameter.Value' --output text)
 POD_NAME=$(kubectl get pods -n unicorn-store-spring --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')
 for attempt in {1..12}; do
@@ -2774,7 +2821,7 @@ ws_skip_block 3 'Checking the analyzer logs' 'Once the alert fires, check the AI
 
 ws_skip_block 4 'Checking the analyzer logs' 'The logs show the full pipeline — from alert reception through JFR parsing, flamegraph generation, thread dump collection, Amazon Bedrock analysis, and S3 storage:' 71 83 '' '' 'informational block without language'
 
-ws_run_block 5 'Reviewing the analysis results' '- Verify that the analysis result files (.html, .md, and .json) have been created' 100 117 'bash' '' <<'WS_TEST_BLOCK_344_5'
+ws_run_block 5 'Reviewing the analysis results' '1. When the load test finishes, verify that the analysis was triggered and retrieve the results from the analysis/ folder of the workshop bucket in Amazon S3 (.html, .md, and .json files):' 93 110 'bash' '' <<'WS_TEST_BLOCK_344_5'
 S3_BUCKET=${S3_BUCKET:-$(aws ssm get-parameter --name workshop-bucket-name --query 'Parameter.Value' --output text)}
 
 # Wait up to 9 minutes for the asynchronous analysis to finish.
@@ -2795,20 +2842,20 @@ mkdir -p ~/environment/analysis-results
 aws s3 cp s3://${S3_BUCKET}/analysis/ ~/environment/analysis-results/ --recursive
 WS_TEST_BLOCK_344_5
 
-ws_skip_block 6 'Reviewing the analysis results' '2. Open the analysis.md file in the file Explorer or right-click on the .md file and choose Open Preview. The analysis includes source code references with concrete code fixes. You should see similar results:' 123 204 'markdown' '' 'copy action disabled'
+ws_skip_block 6 'Reviewing the analysis results' '2. Open the analysis.md file in the file Explorer or right-click on the .md file and choose Open Preview. The analysis includes source code references with concrete code fixes. You should see similar results:' 116 197 'markdown' '' 'copy action disabled'
 
-ws_run_block 7 'Stopping profiling' '1. Remove command and args from the deployment manifest:' 252 253 'bash' '' <<'WS_TEST_BLOCK_344_7'
+ws_run_block 7 'Stopping profiling' '1. Remove command and args from the deployment manifest:' 247 248 'bash' '' <<'WS_TEST_BLOCK_344_7'
 yq eval 'del(.spec.template.spec.containers[0].command, .spec.template.spec.containers[0].args)' \
   -i ~/environment/unicorn-store-spring/k8s/deployment.yaml
 WS_TEST_BLOCK_344_7
 
-ws_run_block 8 'Stopping profiling' '2. Restart the deployment:' 259 261 'bash' '' <<'WS_TEST_BLOCK_344_8'
+ws_run_block 8 'Stopping profiling' '2. Restart the deployment:' 254 256 'bash' '' <<'WS_TEST_BLOCK_344_8'
 kubectl apply -f ~/environment/unicorn-store-spring/k8s/deployment.yaml
 kubectl rollout status deployment unicorn-store-spring -n unicorn-store-spring --timeout=300s
 sleep 15
 WS_TEST_BLOCK_344_8
 
-ws_run_block 9 'Stopping profiling' '3. Verify the application pod was restarted without the profiler:' 267 267 'bash' '' <<'WS_TEST_BLOCK_344_9'
+ws_run_block 9 'Stopping profiling' '3. Verify the application pod was restarted without the profiler:' 262 262 'bash' '' <<'WS_TEST_BLOCK_344_9'
 kubectl get pods -n unicorn-store-spring
 WS_TEST_BLOCK_344_9
 
@@ -2962,12 +3009,34 @@ ws_run_block 4 'Control plane logging' 'Wait for the update to complete:' 61 61 
 aws eks wait cluster-active --name workshop-eks
 WS_TEST_BLOCK_422_4
 
-ws_run_block 5 'Viewing application logs' '1. Generate some application traffic:' 73 76 'bash' '' <<'WS_TEST_BLOCK_422_5'
+ws_run_block 5 'Control plane logging' 'Control plane logs appear in CloudWatch Logs under /aws/eks/workshop-eks/cluster, one log stream per component. The first streams appear a few minutes after logging is enabled:' 67 74 'bash' '' <<'WS_TEST_BLOCK_422_5'
+for attempt in {1..30}; do
+  STREAMS=$(aws logs describe-log-streams --log-group-name /aws/eks/workshop-eks/cluster \
+    --query 'logStreams[].logStreamName' --output text --no-cli-pager 2>/dev/null || true)
+  [[ -n "${STREAMS}" ]] && break
+  sleep 20
+done
+[[ -n "${STREAMS}" ]] || { echo "No control plane log streams within 10 minutes" >&2; false; }
+echo "${STREAMS}" | tr '\t' '\n'
+WS_TEST_BLOCK_422_5
+
+ws_run_block 6 'Viewing application logs' '1. Generate some application traffic:' 82 85 'bash' '' <<'WS_TEST_BLOCK_422_6'
 SVC_URL=http://$(kubectl get ingress unicorn-store-spring \
   -n unicorn-store-spring \
   -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
 ~/java-on-aws/infra/scripts/test/test.sh ${SVC_URL}
-WS_TEST_BLOCK_422_5
+WS_TEST_BLOCK_422_6
+
+ws_run_block 7 'Viewing application logs' '2. Read the application'"'"'s recent log events from the /aws/containerinsights/workshop-eks/application log group. Each event is a JSON document with the log line and its Kubernetes metadata:' 91 98 'bash' '' <<'WS_TEST_BLOCK_422_7'
+for attempt in {1..12}; do
+  EVENTS=$(aws logs tail /aws/containerinsights/workshop-eks/application --since 10m --no-cli-pager \
+    --filter-pattern '{ $.kubernetes.namespace_name = "unicorn-store-spring" }' --format short 2>/dev/null || true)
+  [[ -n "${EVENTS}" ]] && break
+  sleep 10
+done
+[[ -n "${EVENTS}" ]] || { echo "No application log events within 2 minutes" >&2; false; }
+echo "${EVENTS}" | tail -5
+WS_TEST_BLOCK_422_7
 
 ws_end_page
 
@@ -3063,6 +3132,20 @@ ws_end_page
 ws_begin_page 'Logs' 441 'observability/ecs/logs/index.en.md'
 
 ws_skip_block 1 'Configuring logging in JSON' 'ECS logging can be configured in the task definition:' 36 51 '' '' 'informational block without language'
+
+ws_end_page
+
+ws_begin_page 'Metrics' 442 'observability/ecs/metrics/index.en.md'
+
+ws_run_block 1 'Enabling Container Insights by default' 'Turn on Container Insights with enhanced observability for new clusters in the account:' 22 22 'bash' '' <<'WS_TEST_BLOCK_442_1'
+aws ecs put-account-setting-default --name containerInsights --value enhanced --no-cli-pager
+WS_TEST_BLOCK_442_1
+
+ws_run_block 2 'Enabling Container Insights for the cluster' 'Turn it on for the existing unicorn-store-spring cluster:' 30 32 'bash' '' <<'WS_TEST_BLOCK_442_2'
+aws ecs update-cluster-settings --cluster unicorn-store-spring \
+  --settings name=containerInsights,value=enhanced --no-cli-pager \
+  --query 'cluster.settings' --output table
+WS_TEST_BLOCK_442_2
 
 ws_end_page
 
@@ -3245,6 +3328,10 @@ docker buildx build --push \
   -t ${ECR_URI}:14-multi-arch \
   -t ${ECR_URI}:latest .
 WS_TEST_BLOCK_510_4
+
+ws_run_block 5 'Verifying the results' 'Verify that the image index in Amazon ECR holds both architectures:' 101 101 'bash' '' <<'WS_TEST_BLOCK_510_5'
+docker buildx imagetools inspect ${ECR_URI}:14-multi-arch | grep -E "Name:|Platform:"
+WS_TEST_BLOCK_510_5
 
 ws_end_page
 
