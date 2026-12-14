@@ -50,6 +50,33 @@
       "Resource": "*"
     },
     {
+      "Sid": "ConsoleReadsWithoutResourceLevelPermissions",
+      "Effect": "Allow",
+      "Action": [
+        "application-signals:BatchGet*",
+        "application-signals:Get*",
+        "application-signals:List*",
+        "cloudwatch:Describe*",
+        "cloudwatch:Get*",
+        "cloudwatch:List*",
+        "ec2:Describe*",
+        "ecs:Describe*",
+        "ecs:List*",
+        "eks:Describe*",
+        "eks:List*",
+        "elasticloadbalancing:Describe*",
+        "logs:Describe*",
+        "logs:GetQueryResults",
+        "s3:GetBucketLocation",
+        "s3:ListAllMyBuckets",
+        "tag:GetResources",
+        "xray:BatchGet*",
+        "xray:Get*",
+        "xray:List*"
+      ],
+      "Resource": "*"
+    },
+    {
       "Sid": "PassWorkloadRoles",
       "Effect": "Allow",
       "Action": "iam:PassRole",

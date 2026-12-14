@@ -506,7 +506,7 @@ Resources:
       - CodeBuildReportLambdaFunctionA3C396F7
       - CodeBuildStartLambdaFunction8349284F
     Properties:
-      ContentHash: "1797180764437"
+      ContentHash: "1797251816219"
       ProjectName:
         Ref: CodeBuildProjectA0FF5539
       ServiceToken:
@@ -664,12 +664,12 @@ Resources:
       Environment:
         ComputeType: BUILD_GENERAL1_MEDIUM
         EnvironmentVariables:
-          - Name: GIT_BRANCH
-            Type: PLAINTEXT
-            Value: main
           - Name: TEMPLATE_TYPE
             Type: PLAINTEXT
             Value: java-on-aws
+          - Name: GIT_BRANCH
+            Type: PLAINTEXT
+            Value: main
         Image: aws/codebuild/amazonlinux-x86_64-standard:6.0
         ImagePullCredentialsType: CODEBUILD
         PrivilegedMode: false
@@ -2716,6 +2716,30 @@ Resources:
             Effect: Allow
             Resource: "*"
             Sid: JavaOnAwsAccountLevel
+          - Action:
+              - application-signals:BatchGet*
+              - application-signals:Get*
+              - application-signals:List*
+              - cloudwatch:Describe*
+              - cloudwatch:Get*
+              - cloudwatch:List*
+              - ec2:Describe*
+              - ecs:Describe*
+              - ecs:List*
+              - eks:Describe*
+              - eks:List*
+              - elasticloadbalancing:Describe*
+              - logs:Describe*
+              - logs:GetQueryResults
+              - s3:GetBucketLocation
+              - s3:ListAllMyBuckets
+              - tag:GetResources
+              - xray:BatchGet*
+              - xray:Get*
+              - xray:List*
+            Effect: Allow
+            Resource: "*"
+            Sid: ConsoleReadsWithoutResourceLevelPermissions
           - Action: iam:PassRole
             Condition:
               StringEquals:
@@ -4585,7 +4609,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261213175244"
+            - "-20261214133656"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
@@ -4669,7 +4693,7 @@ Resources:
             - Ref: AWS::AccountId
             - "-"
             - Ref: AWS::Region
-            - "-20261213175244"
+            - "-20261214133656"
       LoggingConfiguration:
         DestinationBucketName:
           Ref: WorkshopBucketAccessLogs476BAB88
