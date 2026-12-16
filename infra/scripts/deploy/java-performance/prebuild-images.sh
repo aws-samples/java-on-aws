@@ -50,6 +50,24 @@ export WARMUP_CMD="curl -s -o /dev/null -X POST -H 'Content-Type: application/js
 [ -f "${SKILL_REFS}/Dockerfile.crac" ] && [ -f "${SKILL_REFS}/Dockerfile.aot" ] \
     || { log_error "Skill Dockerfiles not found in ${SKILL_REFS}"; exit 1; }
 
+# prebuild <tag> <log> <build.sh args...>: builds and pushes one image from BUILD_DIR, up to 3
+# attempts (the base images' package mirrors fail now and then); stops the script after the third
+prebuild() {
+    local tag="$1" log="$2" attempt
+    shift 2
+    for attempt in 1 2 3; do
+        if ( cd "${BUILD_DIR}" && ./scripts/build.sh "$@" ) >"${log}" 2>&1; then
+            log_success "unicorn-store-spring:${tag} pushed"
+            return 0
+        fi
+        log_warning "${tag} prebuild failed (attempt ${attempt}/3)"
+        [ "${attempt}" -lt 3 ] && sleep $(( attempt * 15 ))
+    done
+    log_error "${tag} prebuild failed — last 40 lines of ${log}:"
+    tail -n 40 "${log}"
+    exit 1
+}
+
 log_info "Copying app to ${BUILD_DIR} for the prebuild..."
 cp -r "${APP_SRC}/." "${BUILD_DIR}/"
 rm -rf "${BUILD_DIR}/.git" "${BUILD_DIR}/target"
@@ -69,9 +87,8 @@ else
     log_error "UnicornPublisher.crac not found in ${PUBLISHER_DIR} — source is de-spoiled; prebuild must run BEFORE de-spoil"
     exit 1
 fi
-( cd "${BUILD_DIR}" && EXTRA_BUILD_ARGS="JAR_FILE JAVA_HEAP_OPTS JAVA_CPU_OPTS WARMUP_CMD" ./scripts/build.sh "crac${PREBUILT_SUFFIX}" Dockerfile.crac ) >"${CRAC_LOG}" 2>&1 \
-    && log_success "unicorn-store-spring:crac${PREBUILT_SUFFIX} pushed" \
-    || { log_error "CRaC prebuild failed — last 40 lines of ${CRAC_LOG}:"; tail -n 40 "${CRAC_LOG}"; exit 1; }
+EXTRA_BUILD_ARGS="JAR_FILE JAVA_HEAP_OPTS JAVA_CPU_OPTS WARMUP_CMD" \
+    prebuild "crac${PREBUILT_SUFFIX}" "${CRAC_LOG}" "crac${PREBUILT_SUFFIX}" Dockerfile.crac
 
 # --- AOT: skill Dockerfile on the unmodified source ---------------------------
 AOT_LOG="${WORKSHOP_LOG_DIR}/prebuild-aot.log"
@@ -81,8 +98,7 @@ mkdir -p "${BUILD_DIR}"
 cp -r "${APP_SRC}/." "${BUILD_DIR}/"
 rm -rf "${BUILD_DIR}/.git" "${BUILD_DIR}/target"
 cp "${SKILL_REFS}/Dockerfile.aot" "${BUILD_DIR}/Dockerfile.aot"
-( cd "${BUILD_DIR}" && EXTRA_BUILD_ARGS="JAR_FILE MAIN_CLASS" ./scripts/build.sh "aot${PREBUILT_SUFFIX}" Dockerfile.aot ) >"${AOT_LOG}" 2>&1 \
-    && log_success "unicorn-store-spring:aot${PREBUILT_SUFFIX} pushed" \
-    || { log_error "AOT prebuild failed — last 40 lines of ${AOT_LOG}:"; tail -n 40 "${AOT_LOG}"; exit 1; }
+EXTRA_BUILD_ARGS="JAR_FILE MAIN_CLASS" \
+    prebuild "aot${PREBUILT_SUFFIX}" "${AOT_LOG}" "aot${PREBUILT_SUFFIX}" Dockerfile.aot
 
 log_success "Prebuilt fallback images ready: unicorn-store-spring:{crac,aot}${PREBUILT_SUFFIX}"
