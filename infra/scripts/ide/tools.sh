@@ -272,6 +272,7 @@ install_claude_code() {
     # Amazon Bedrock, pin the model aliases, and default to Sonnet 5.5 (better rate limits
     # than Opus). Participants can still switch models with /model. Mouse stays enabled
     # (DISABLE_MOUSE=0) so the transcript scrolls with the wheel in the browser terminal.
+    # Auto-update is off (DISABLE_AUTOUPDATER=1) so Claude Code stays on CLAUDE_CODE_VERSION.
     log_info "Configuring Claude Code defaults (Bedrock, default model sonnet)..."
     mkdir -p "$HOME/.claude"
     cat > "$HOME/.claude/settings.json" <<EOF
@@ -281,6 +282,7 @@ install_claude_code() {
   "env": {
     "CLAUDE_CODE_USE_BEDROCK": "1",
     "CLAUDE_CODE_DISABLE_MOUSE": "0",
+    "DISABLE_AUTOUPDATER": "1",
     "AWS_REGION": "${AWS_REGION}",
     "ANTHROPIC_DEFAULT_SONNET_MODEL": "global.anthropic.claude-sonnet-5-5",
     "ANTHROPIC_DEFAULT_OPUS_MODEL": "global.anthropic.claude-opus-5-5",
