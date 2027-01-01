@@ -10,7 +10,7 @@
 # descriptors at checkpoint must implement org.crac.Resource (see crac.md).
 ARG JAR_FILE=app-1.0.0-exec.jar
 
-FROM azul/zulu-openjdk:25-jdk-crac-latest AS builder
+FROM azul/zulu-openjdk:27-jdk-crac-latest AS builder
 ARG JAR_FILE
 RUN apt-get -qq update && apt-get -qq install -y curl maven
 
@@ -75,7 +75,7 @@ RUN --mount=type=secret,id=db-password set -e; \
     sleep 2; jcmd ${PID} JDK.checkpoint; wait ${PID} || true; \
     test -d /opt/crac-files
 
-FROM azul/zulu-openjdk:25-jdk-crac-latest
+FROM azul/zulu-openjdk:27-jdk-crac-latest
 RUN apt-get -qq update && apt-get -qq install -y adduser \
     && addgroup --system --gid 1000 spring \
     && adduser --system --disabled-password --gecos "" --uid 1000 --gid 1000 spring
