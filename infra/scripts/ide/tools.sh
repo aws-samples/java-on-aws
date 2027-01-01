@@ -45,7 +45,7 @@ SAM_CLI_VERSION="1.174.1"
 # renovate: datasource=github-tags depName=aws/session-manager-plugin versioning=loose
 SESSION_MANAGER_PLUGIN_VERSION="1.2.896.0"
 # renovate: datasource=github-releases depName=kubernetes/kubernetes extractVersion=^v(?<version>.+)$
-KUBECTL_VERSION="1.37.4"
+KUBECTL_VERSION="1.38.0"
 # renovate: datasource=github-releases depName=helm/helm extractVersion=^v(?<version>.+)$
 HELM_VERSION="4.3.3"
 # renovate: datasource=github-releases depName=awslabs/eks-node-viewer extractVersion=^v(?<version>.+)$
