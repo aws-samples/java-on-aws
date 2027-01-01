@@ -1,4 +1,4 @@
-boto3==1.44.21
+boto3==1.45.10
 # renovate: datasource=pypi depName=kubernetes
 kubernetes==37.0.3
 requests==2.34.2
