@@ -31,19 +31,19 @@ echo "Architecture: ARCH=$ARCH, ARCH_UNAME=$ARCH_UNAME, ARCH_K8S=$ARCH_K8S"
 # Version definitions (managed by Renovate)
 JAVA_VERSION="25"
 # renovate: datasource=github-releases depName=nvm-sh/nvm extractVersion=^v(?<version>.+)$
-NVM_VERSION="0.41.0"
+NVM_VERSION="0.42.0"
 # renovate: datasource=node-version depName=node
 NODE_VERSION="26.15.0"
 # renovate: datasource=npm depName=aws-cdk
-CDK_CLI_VERSION="2.1149.0"
+CDK_CLI_VERSION="2.1152.0"
 # renovate: datasource=npm depName=artillery
 ARTILLERY_VERSION="2.0.34"
 # renovate: datasource=maven depName=org.apache.maven:apache-maven
 MAVEN_VERSION="3.10.3"
 # renovate: datasource=github-releases depName=aws/aws-sam-cli extractVersion=^v(?<version>.+)$
-SAM_CLI_VERSION="1.174.1"
+SAM_CLI_VERSION="1.176.0"
 # renovate: datasource=github-tags depName=aws/session-manager-plugin versioning=loose
-SESSION_MANAGER_PLUGIN_VERSION="1.2.896.0"
+SESSION_MANAGER_PLUGIN_VERSION="1.2.936.0"
 # renovate: datasource=github-releases depName=kubernetes/kubernetes extractVersion=^v(?<version>.+)$
 KUBECTL_VERSION="1.37.4"
 # renovate: datasource=github-releases depName=helm/helm extractVersion=^v(?<version>.+)$
@@ -57,17 +57,17 @@ E1S_VERSION="2.1.0"
 # renovate: datasource=github-releases depName=awslabs/soci-snapshotter extractVersion=^v(?<version>.+)$
 SOCI_VERSION="0.16.1"
 # renovate: datasource=github-releases depName=mikefarah/yq extractVersion=^v(?<version>.+)$
-YQ_VERSION="4.54.3"
+YQ_VERSION="4.55.1"
 # renovate: datasource=github-releases depName=direnv/direnv extractVersion=^v(?<version>.+)$
 DIRENV_VERSION="2.38.2"
 # renovate: datasource=pypi depName=uv
-UV_VERSION="0.13.13"
+UV_VERSION="0.14.0"
 # renovate: datasource=pypi depName=awslabs.eks-mcp-server
-EKS_MCP_VERSION="${EKS_MCP_VERSION:-0.2.5}"
+EKS_MCP_VERSION="${EKS_MCP_VERSION:-0.2.6}"
 # renovate: datasource=custom.kiro-cli depName=kiro-cli
 KIRO_CLI_VERSION="3.10.2"
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-CLAUDE_CODE_VERSION="2.1.332"
+CLAUDE_CODE_VERSION="2.1.352"
 
 cd /tmp
 

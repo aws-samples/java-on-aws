@@ -24,7 +24,7 @@ SKILLS_DST="${ENV_DIR}/.claude/skills"
 REGION="${AWS_REGION:-us-east-1}"
 NS="monitoring"
 # renovate: datasource=pypi depName=awslabs.eks-mcp-server
-EKS_MCP_VERSION="${EKS_MCP_VERSION:-0.2.5}"   # pinned; bump deliberately (ide/tools.sh prewarms the same version)
+EKS_MCP_VERSION="${EKS_MCP_VERSION:-0.2.6}"   # pinned; bump deliberately (ide/tools.sh prewarms the same version)
 
 # 1. Skills: ~/environment/.claude/skills/<skill> -> ~/environment/skills/<skill>
 mkdir -p "${SKILLS_DST}"
