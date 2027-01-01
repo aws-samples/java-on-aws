@@ -30,7 +30,7 @@ command -v log_info >/dev/null 2>&1 || {
 }
 
 # renovate: datasource=github-releases depName=google/kube-startup-cpu-boost
-BOOST_VERSION="v0.21.7"
+BOOST_VERSION="v0.21.8"
 MANIFEST="https://github.com/google/kube-startup-cpu-boost/releases/download/${BOOST_VERSION}/manifests.yaml"
 NS="kube-startup-cpu-boost-system"
 
