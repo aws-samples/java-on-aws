@@ -21,7 +21,7 @@ ZSH_AUTOSUGGESTIONS_VERSION="v0.7.1"
 # renovate: datasource=github-tags depName=zsh-users/zsh-syntax-highlighting
 ZSH_SYNTAX_HIGHLIGHTING_VERSION="0.8.0"
 # renovate: datasource=github-releases depName=junegunn/fzf
-FZF_VERSION="v0.75.0"
+FZF_VERSION="v0.77.0"
 
 # clone <url> <ref> <dir>: shallow clone of a tag or commit from GitHub, retried; each
 # attempt starts from an empty dir

@@ -12,7 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/functions.sh"
 
 # renovate: datasource=github-tags depName=aws/aws-cli
-AWS_CLI_VERSION="2.43.5"
+AWS_CLI_VERSION="2.44.9"
 
 log_info "Updating system packages..."
 retry_critical "System package update" "dnf update -y -q"

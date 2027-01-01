@@ -15,7 +15,7 @@
 set -e
 
 # renovate: datasource=github-releases depName=coder/code-server extractVersion=^v(?<version>.+)$
-CODE_SERVER_VERSION="4.150.0"
+CODE_SERVER_VERSION="4.151.0"
 CODE_SERVER_DIR="/opt/code-server"
 CODE_SERVER_USER="ec2-user"
 CODE_SERVER_PORT="8889"
