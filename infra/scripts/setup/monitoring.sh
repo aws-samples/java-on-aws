@@ -43,11 +43,11 @@ CHARTS=""
 
 # Chart versions, downloaded once with retries before any install
 # renovate: datasource=helm depName=prometheus registryUrl=https://prometheus-community.github.io/helm-charts
-PROMETHEUS_CHART_VERSION="31.0.2"
+PROMETHEUS_CHART_VERSION="31.3.4"
 # renovate: datasource=helm depName=pyroscope registryUrl=https://grafana.github.io/helm-charts
 PYROSCOPE_CHART_VERSION="2.5.1"
 # renovate: datasource=helm depName=grafana registryUrl=https://grafana-community.github.io/helm-charts
-GRAFANA_CHART_VERSION="14.8.0"
+GRAFANA_CHART_VERSION="14.9.0"
 
 # Optional NodePool for the stack: MONITORING_NODEPOOL, set by a workshop template that keeps
 # the platform off its app's node (java-performance). Applied at install, so the PVCs of
@@ -251,7 +251,7 @@ cat > "$GRAFANA_VALUES_FILE" <<EOF
 # 1.17.0 is the combination that loads over HTTP.
 image:
   # renovate: datasource=docker depName=grafana/grafana
-  tag: "12.4.17"
+  tag: "12.4.18"
 
 # Profiles Drilldown, pinned to 1.17.0: the 2.x line calls crypto.randomUUID()
 # at load, which browsers expose only over HTTPS/localhost, so it fails over the
