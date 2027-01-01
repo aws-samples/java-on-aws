@@ -47,7 +47,7 @@ PROMETHEUS_CHART_VERSION="31.0.2"
 # renovate: datasource=helm depName=pyroscope registryUrl=https://grafana.github.io/helm-charts
 PYROSCOPE_CHART_VERSION="2.5.1"
 # renovate: datasource=helm depName=grafana registryUrl=https://grafana-community.github.io/helm-charts
-GRAFANA_CHART_VERSION="14.8.0"
+GRAFANA_CHART_VERSION="15.7.1"
 
 # Optional NodePool for the stack: MONITORING_NODEPOOL, set by a workshop template that keeps
 # the platform off its app's node (java-performance). Applied at install, so the PVCs of
